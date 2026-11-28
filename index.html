@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v175";
+const GAME_VERSION = "v176";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -4894,9 +4894,18 @@ function refGold() {   // 지금 내가 잡은 가장 먼 보스의 사냥터 �
   for (const z of [...ZONES, ...ZONES2]) if ((state.bossKills[z.key] || 0) > 0) g = Math.max(g, z.mob.gold);
   return g;
 }
+// 그 재료를 주는 보스를 한 번이라도 잡았는지 (월드 3 재료는 그 장 10스테이지, 별의 악보는 별의 던전 클리어)
+function matUnlocked(key) {
+  const z = zoneOfMat(key);
+  if (z) return (state.bossKills[z.key] || 0) > 0;
+  const ch = W3_CH.find(c => c.mat === key);
+  if (ch) return w3Best(ch.n, 10) > 0;
+  if (key === "score") return (state.dungeon2Clears | 0) > 0;
+  return false;
+}
 function neededMatKeys() {   // 지금부터 검 5단계 안에 필요한 보스 재료
   const keys = new Set();
-  for (let lv = state.sword; lv < Math.min(ITEMS.sword.max, state.sword + 5); lv++) for (const [k] of ITEMS.sword.mats(lv) || []) if (!MATS.some(m => m.key === k)) keys.add(k);
+  for (let lv = state.sword; lv < Math.min(ITEMS.sword.max, state.sword + 5); lv++) for (const [k] of ITEMS.sword.mats(lv) || []) if (!MATS.some(m => m.key === k) && matUnlocked(k)) keys.add(k);
   return [...keys];
 }
 function merchSlot(kind) {
@@ -4923,13 +4932,13 @@ function merchRoll() {
   const killed = [...ZONES, ...ZONES2].filter(z => (state.bossKills[z.key] || 0) > 0 && z.boss?.mat).map(z => z.boss.mat).slice(-4);   // 빈칸은 최근 잡은 보스 4곳의 재료로
   const kinds = need.slice(0, 3);
   for (let k = 0; k < 2; k++) kinds.push("shard");
-  while (kinds.length < MERCH_SLOTS) kinds.push(killed.length ? killed[Math.floor(Math.random() * killed.length)] : (need[0] || "crown"));
+  while (kinds.length < MERCH_SLOTS) kinds.push(killed.length ? killed[Math.floor(Math.random() * killed.length)] : need.length ? need[0] : "shard");   // 잡은 보스가 없으면 조각으로
   if (Math.random() < HALF_CHANCE) kinds[MERCH_SLOTS - 1] = "half";
-  return kinds.map(merchSlot).map((x, i) => x || merchSlot(killed[i % Math.max(1, killed.length)] || need[0] || "crown")).filter(Boolean);
+  return kinds.map(merchSlot).map((x, i) => x || (killed.length || need.length ? merchSlot(killed[i % Math.max(1, killed.length)] || need[0]) : null)).filter(Boolean);
 }
 function merchant() {
   const day = kstDay();
-  if (!state.merchant || state.merchant.day !== day || (state.merchant.v | 0) < 3) state.merchant = { day, v: 3, refresh: state.merchant?.day === day ? state.merchant.refresh : 0, slots: merchRoll() };
+  if (!state.merchant || state.merchant.day !== day || (state.merchant.v | 0) < 4) state.merchant = { day, v: 4, refresh: state.merchant?.day === day ? state.merchant.refresh : 0, slots: merchRoll() };
   return state.merchant;
 }
 const refreshCost = () => refGold() * 30 * ((state.merchant?.refresh || 0) + 1);
@@ -4958,7 +4967,7 @@ function merchBuy(i) {
 function merchRefresh() {
   const M = merchant();
   if (M.refresh >= MERCH_REFRESH || state.gold < refreshCost()) return;
-  state.gold -= refreshCost(); M.refresh++; M.slots = merchRoll(); M.v = 3;
+  state.gold -= refreshCost(); M.refresh++; M.slots = merchRoll(); M.v = 4;
   sfx("gFlip"); commit(); renderShop();
 }
 function merchView() {
@@ -9803,7 +9812,7 @@ W3_STAGES[3] = [
   { type: "kill", name: "장미 울타리", need: 18, alive: 5, pool: ["rButterfly", "rMaid", "rVine"], pre: 4, par: 55, desc: "매혹 나비에 닿으면 잠깐 끌려가요. 덩굴은 잡으면 둘로 갈라져요." },
   { type: "survive", name: "나비 떼", dur: 50, alive: 8, pool: ["rButterfly", "rButterfly", "rMaid"], par: 50, desc: "나비 떼 속에서 50초 버티세요. 매혹은 화면을 연타하면 빨리 풀려요." },
   { type: "defend", name: "달빛 분수 지키기", dur: 50, alive: 6, pool: ["rVine", "rMaid", "rButterfly"], par: 50, desc: "달빛 분수(수정)를 지키세요." },
-  { type: "hunt", name: "장미 도둑", limit: 40, pool: ["rMaid", "rImp"], alive: 3, par: 25, desc: "보물을 든 요정을 잡으세요. 도깨비불은 도망치며 회복해요." },
+  { type: "hunt", name: "장미 도둑", limit: 30, fairyHp: 1.7, pool: ["rMaid", "rImp"], alive: 3, par: 25, desc: "보물을 든 요정을 잡으세요. 도깨비불은 도망치며 회복해요." },
   { type: "boss", name: "장미 기사", boss: "roseKnight", par: 75, desc: "가시 장미를 깔고 하트 탄으로 매혹해요." },
   { type: "waves", name: "가시 미로", waves: [["rVine", "rVine", "rMaid", "rButterfly"], ["rGolem", "rImp", "rImp", "rButterfly", "rButterfly"], ["rGolem", "rVine", "rVine", "rMaid", "rMaid", "rImp"]], par: 75, desc: "세 번 몰려와요." },
   { type: "escape", name: "붉은 정원 탈출", pool: ["rVine", "rButterfly"], pre: 7, par: 38, limit: 42, maze: true, desc: "가운데로 감겨 들어가는 장미 덩굴 미로. 42초 안에 표식 5개를 켜고 한가운데 출구로." },
@@ -10211,12 +10220,12 @@ W3_CH.push(
 W3_STAGES[4] = [
   { type: "kill", name: "졸린 회랑", need: 18, alive: 5, pool: ["dSheep", "dFairy", "dSheep"], pre: 4, par: 55, desc: "맞으면 졸음이 쌓이고, 가득 차면 잠들어요. 계속 움직이면 졸음이 빨리 깨요." },
   { type: "survive", name: "양 떼의 밤", dur: 50, alive: 8, pool: ["dSheep", "dSheep", "dFairy"], par: 50, desc: "꿈 양 떼가 몰려와요. 50초 버티기." },
-  { type: "hunt", name: "꿈꾸는 요정", limit: 40, pool: ["dSheep", "dNightmare"], alive: 3, par: 25, desc: "보물을 든 요정을 잡으세요. 잠든 사이엔 악몽이 노려요." },
+  { type: "hunt", name: "꿈꾸는 요정", limit: 30, fairyHp: 1.8, pool: ["dSheep", "dNightmare"], alive: 3, par: 25, desc: "보물을 든 요정을 잡으세요. 잠든 사이엔 악몽이 노려요." },
   { type: "defend", name: "꿈의 등불", dur: 50, alive: 6, pool: ["dSheep", "dNightmare", "dFairy"], par: 50, desc: "꿈의 등불(수정)을 지키세요." },
   { type: "boss", name: "꿈 수호 양", boss: "dreamRam", par: 75, desc: "거대한 꿈 양. 돌진과 자장가로 잠재우려 해요." },
   { type: "escape", name: "꿈속 미로", pool: ["dNightmare", "dSheep"], pre: 7, par: 41, limit: 45, maze: true, desc: "거꾸로 뒤집힌 꿈의 미로, 거울문이 두 쌍. 45초 안에 표식 5개를 켜고 출구로. 잠들면 악몽이 다가와요." },
-  { type: "elite", name: "악몽 사냥꾼", elites: ["dNightmare", "dNightmare"], pool: ["dFairy", "dSheep"], alive: 3, par: 65, desc: "정예 악몽 둘. 잠든 상대에게 피해 2배." },
-  { type: "waves", name: "세 번의 꿈", waves: [["dSheep", "dSheep", "dFairy", "dFairy"], ["dNightmare", "dFairy", "dFairy", "dSheep", "dSheep"], ["dNightmare", "dNightmare", "dSheep", "dSheep", "dFairy", "dFairy"]], par: 75, desc: "꿈이 세 번 이어져요." },
+  { type: "elite", name: "악몽 사냥꾼", elites: ["dNightmare", "dNightmare"], eliteHp: 4, eliteDmg: 0.6, pool: ["dFairy", "dSheep"], alive: 3, par: 65, desc: "정예 악몽 둘. 잠든 상대에게 피해 2배." },
+  { type: "waves", name: "세 번의 꿈", waves: [["dSheep", "dSheep", "dFairy", "dFairy"], ["dNightmare", "dFairy", "dFairy", "dSheep", "dSheep"], ["dNightmare", "dNightmare", "dSheep", "dSheep", "dFairy", "dFairy"], ["dNightmare", "dNightmare", "dNightmare", "dSheep", "dSheep", "dSheep"]], par: 75, desc: "꿈이 네 번 이어져요." },
   { type: "kill", name: "깊은 잠의 홀", need: 26, alive: 7, pool: ["dSheep", "dFairy", "dNightmare", "dNightmare"], pre: 6, par: 85, desc: "잠의 신전 가장 깊은 곳. 26마리 처치." },
   { type: "boss", name: "꿈의 여신 니르바", boss: "nirvana", par: 110, desc: "자장가 음파(틈으로 피하기), 꿈의 양 떼, 악몽 소환, 꿈 뒤집기. 분노하면 깊은 잠 — 등불 3개를 시간 안에 모두 끄세요." },
 ];
@@ -10227,7 +10236,7 @@ W3_STAGES[5] = [
   { type: "escape", name: "무너지는 원고", pool: ["mWolf", "mShade", "dNightmare"], pre: 7, holes: true, par: 41, limit: 45, maze: true, desc: "원고 줄 사이를 오르내리는 미로. 바닥이 무너지고 거울문이 두 쌍. 45초 안에 표식 5개를 켜고 왼쪽 위 출구로." },
   { type: "waves", name: "기억의 연전", waves: [["mirrorKnight"], ["skyGolem"], ["roseKnight"], ["dreamRam"]], par: 150, desc: "지나온 중간 보스 넷과 연달아 싸워요." },
   { type: "elite", name: "그려진 근위대", elites: ["mGuard", "rGolem", "sLancer"], pool: ["sPriest", "dFairy"], alive: 3, par: 75, desc: "정예 셋과 치유하는 사제." },
-  { type: "hunt", name: "도망치는 붓", limit: 40, pool: ["mWolf", "dSheep", "rMaid"], alive: 4, par: 25, desc: "아르케의 붓을 든 요정을 잡으세요." },
+  { type: "hunt", name: "도망치는 붓", limit: 30, fairyHp: 1.9, pool: ["mWolf", "dSheep", "rMaid"], alive: 4, par: 25, desc: "아르케의 붓을 든 요정을 잡으세요." },
   { type: "waves", name: "모든 장의 기억", waves: [["mWolf", "mArcher", "mGuard", "mShade", "mSprite"], ["sHawk", "sLancer", "sMage", "sPriest", "sArcher"], ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], ["dSheep", "dFairy", "dNightmare", "dNightmare", "dSheep"]], par: 95, desc: "네 장의 몹 무리가 차례로 몰려와요." },
   { type: "kill", name: "왕좌의 계단", need: 30, alive: 7, pool: ["sPriest", "mGuard", "dNightmare", "rImp", "sLancer", "mArcher"], pre: 6, par: 100, desc: "왕좌 앞 마지막 계단. 30마리 처치." },
   { type: "boss", name: "세계를 그린 자, 아르케", boss: "arche", par: 600, noRevive: true,
