@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v173";
+const GAME_VERSION = "v174";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -9170,6 +9170,17 @@ function w3Edge() {
   return [W / 2, 70];
 }
 const w3Pick = pool => pool[Math.floor(Math.random() * pool.length)];
+// 몹 비율: 원거리(사수·술사·사제·도깨비불·잠 요정)는 살아 있는 몹의 25%까지만, 넘으면 근접 몹으로 바꿔 뽑음
+const W3_RANGED_SHARE = 0.25;
+const w3Ranged = k => W3_MOB[k]?.contact === false && !W3_MOB[k].boss;
+function w3PickPool(d) {
+  const k = w3Pick(d.pool);
+  if (!w3Ranged(k)) return k;
+  const alive = w3Alive(m => !m.boss && m.kind !== "mTreasure" && !m.decoy), ranged = alive.filter(m => w3Ranged(m.kind)).length;
+  const cap = Math.max(1, Math.floor((alive.length + 1) * W3_RANGED_SHARE));
+  const melee = d.pool.filter(x => !w3Ranged(x));
+  return ranged >= cap && melee.length ? w3Pick(melee) : k;
+}
 function w3Spawn(kind, opts) { const [x, y] = w3Edge(); return w3MakeMob(kind, x, y, opts); }
 function w3Alive(f = () => true) { return run.mobs.filter(m => !m.dead && f(m)); }
 
@@ -9422,7 +9433,7 @@ function stageStep(dt) {
   const alive = w3Alive(m => !m.boss && m.kind !== "mTreasure").length;
   if (!S.started) {
     S.started = true;
-    if (d.pre) for (let k = 0; k < d.pre; k++) w3MakeMob(w3Pick(d.pool), 40 + Math.random() * (W - 80), 80 + Math.random() * (d.type === "escape" ? H - 220 : H / 2 - 60), { idle: true });
+    if (d.pre) for (let k = 0; k < d.pre; k++) w3MakeMob(w3PickPool(d), 40 + Math.random() * (W - 80), 80 + Math.random() * (d.type === "escape" ? H - 220 : H / 2 - 60), { idle: true });
     if (d.type === "defend") S.crystal = { x: W / 2, y: H / 2, r: 22, hp: 1, max: 1 };
     if (d.type === "escape" && d.maze) {   // 장마다 다른 미로 (W3_MAZES)
       const mz = W3_MAZES[S.ch];
@@ -9447,18 +9458,18 @@ function stageStep(dt) {
   };
   switch (d.type) {
     case "kill":
-      if (S.spawned + (d.pre || 0) < d.need && spawnTick(d.alive, 1.0)) { w3Spawn(w3Pick(d.pool)); S.spawned++; }
+      if (S.spawned + (d.pre || 0) < d.need && spawnTick(d.alive, 1.0)) { w3Spawn(w3PickPool(d)); S.spawned++; }
       if (S.kills >= d.need) return stageClear();
       if (S.t >= killLimit(d)) return stageFail("시간 안에 다 처치하지 못했어요");
       break;
     case "survive":   // 버티기: 몹 수 제한 없이 계속 몰려옴
-      if (spawnTick(Infinity, Math.max(0.6, 1.4 - S.t / 40))) w3Spawn(w3Pick(d.pool));
+      if (spawnTick(Infinity, Math.max(0.6, 1.4 - S.t / 40))) w3Spawn(w3PickPool(d));
       if (S.t >= d.dur) return stageClear();
       break;
     case "defend": {
-      if (spawnTick(d.alive, 1.4)) w3Spawn(w3Pick(d.pool));
+      if (spawnTick(d.alive, 1.4)) w3Spawn(w3PickPool(d));
       const c = S.crystal;
-      for (const m of r.mobs) if (!m.dead && !m.hide && m.contact !== false && Math.hypot(m.x - c.x, m.y - c.y) < m.r + c.r + 8) c.hp -= dt * 0.075 * (m.elite ? 2 : 1);
+      for (const m of r.mobs) if (!m.dead && !m.hide && m.contact !== false && Math.hypot(m.x - c.x, m.y - c.y) < m.r + c.r + 8) c.hp -= dt * 0.15 * (m.elite ? 2 : 1);
       if (c.hp <= 0) return stageFail("수정 등불이 꺼졌어요");
       if (S.t >= d.dur) return stageClear();
       break;
@@ -9469,7 +9480,7 @@ function stageStep(dt) {
       if (S.laneT <= 0) { S.laneT = d.maze ? 1.3 : 1.25; const vert = Math.random() < 0.35, x = 40 + Math.random() * (W - 80);
         const y = 110 + Math.random() * (H - 220);
         w2Lane(vert && !d.maze ? [x, 0, x, H] : [0, y, W, y], 36, 1.0, W3_HP_REF * (d.maze ? 0.2 : 0.14), null, "star"); }
-      if (spawnTick(d.maze ? 7 : 4, d.maze ? 1.6 : 2.6)) w3Spawn(w3Pick(d.pool));
+      if (spawnTick(d.maze ? 7 : 4, d.maze ? 1.6 : 2.6)) w3Spawn(w3PickPool(d));
       const g = S.gates[S.gate];
       const holdNeed = d.maze ? 5 : 1;
       if (g && Math.hypot(p.x - g.x, p.y - g.y) < (d.maze ? 40 : 30)) S.hold += dt; else S.hold = Math.max(0, S.hold - dt * (d.maze ? 1 : 2));
@@ -9483,11 +9494,11 @@ function stageStep(dt) {
       break;
     }
     case "elite":
-      if (spawnTick(d.alive, 3)) w3Spawn(w3Pick(d.pool));
+      if (spawnTick(d.alive, 3)) w3Spawn(w3PickPool(d));
       if (S.elites.every(m => m.dead)) return stageClear();
       break;
     case "hunt":
-      if (spawnTick(d.alive, 2.5)) w3Spawn(w3Pick(d.pool));
+      if (spawnTick(d.alive, 2.5)) w3Spawn(w3PickPool(d));
       if (S.treasure.dead) return stageClear();
       if (S.t >= d.limit) return stageFail(`${S.treasure.name}이 도망쳤어요`);
       break;
@@ -9778,7 +9789,7 @@ W3_STAGES[2] = [
   { type: "kill", name: "구름 다리", need: 16, alive: 5, pool: ["sHawk", "sArcher", "sLancer"], pre: 4, par: 50, desc: "구름 위 다리. 발판이 금 가면 곧 무너져요. 창기병은 내가 갈 길을 막아서요." },
   { type: "escape", name: "무너지는 회랑", pool: ["sHawk", "sLancer"], pre: 7, par: 41, limit: 45, maze: true, desc: "세로로 꺾이는 구름벽 미로. 45초 안에 표식 5개(각 5초)를 켜고 오른쪽 위 출구로. 무너지는 발판에 빠지면 추락해요." },
   { type: "waves", name: "바람의 탑", waves: [["sHawk", "sHawk", "sArcher", "sLancer"], ["sMage", "sMage", "sLancer", "sArcher", "sHawk"], ["sPriest", "sLancer", "sLancer", "sMage", "sArcher", "sHawk"]], par: 70, desc: "세 번 몰려와요. 사제가 있으면 먼저 잡으세요." },
-  { type: "defend", name: "깃발 지키기", dur: 50, alive: 6, pool: ["sHawk", "sLancer", "sMage"], par: 50, desc: "천공성의 깃발(수정)을 50초 동안 지키세요." },
+  { type: "defend", name: "깃발 지키기", dur: 50, alive: 5, pool: ["sHawk", "sLancer", "sMage"], par: 50, desc: "천공성의 깃발(수정)을 50초 동안 지키세요." },
   { type: "boss", name: "천공 수호병", boss: "skyGolem", par: 70, desc: "떨어지면 즉사! 돌로 된 거대한 수호병. 발판을 무너뜨리고 바람을 일으켜요." },
   { type: "hunt", name: "구름 요정 쫓기", limit: 30, fairyHp: 1.6, pool: ["sHawk", "sArcher"], alive: 3, par: 25, desc: "보물을 든 요정이 무너지는 발판 위로 도망쳐요." },
   { type: "elite", name: "근위대", elites: ["sLancer", "sLancer"], eliteHp: 4, eliteDmg: 0.5, pool: ["sPriest", "sArcher"], alive: 3, par: 60, desc: "정예 창기병 둘과 그들을 치유하는 사제. 사제부터 노리세요." },
