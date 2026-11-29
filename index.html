@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v183";
+const GAME_VERSION = "v184";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -9159,7 +9159,7 @@ function stageZone(key) {
 function w3MakeMob(kind, x, y, opts = {}) {
   const b = W3_MOB[kind], cap = run.zone.cap, A = atkOf(cap.sword);
   const normal = run.stage.def.type !== "boss" && !b.boss, ref = W3_HP_REF * hpOf(cap.sword) / hpOf(130);
-  const midMul = W3_MIDBOSS.has(kind) ? W3_MIDBOSS_DMG : 1;   // 중간 보스 공격력 (v171)
+  const midMul = W3_MIDBOSS.has(kind) ? W3_MIDBOSS_DMG : W3_BOSS_DMG[kind] || 1;   // 중간 보스·일부 최종 보스 공격력
   const cm = run.chal?.def;   // 극악 도전: 장비가 고정이라 일반 몹 세기를 따로 맞춤
   const hp = Math.round(A * b.hp * (opts.elite ? 4 * (run.stage.def.eliteHp || 1) : 1) * (normal ? W3_NORMAL_HP : 1) * (normal && cm?.mobHp || 1));
   const m = { kind, name: (opts.elite ? "정예 " : "") + b.name, color: b.color, x, y, hp, max: hp, dmg: Math.round(ref * b.dmg * (opts.elite ? 1.3 * (run.stage.def.eliteDmg || 1) : 1) * (W3_CH[run.stage.ch - 1].dmgMul ?? 1) * (normal ? W3_NORMAL_DMG : 1) * (run.stage.def.maze ? 1.5 : 1) * (normal && cm?.mobDmg || 1) * midMul),
@@ -9858,6 +9858,7 @@ const W3_NORMAL_HP = 1.5, W3_NORMAL_DMG = 1.45;
 const killLimit = d => d.limit || d.par + 15;   // 섬멸 제한 시간 (★★★ 기준 + 15초)
 const W3_WAVE_MUL = 2;   // 연전: 적어 둔 일반 몹을 두 배로
 const W3_MIDBOSS = new Set(["mirrorKnight", "skyGolem", "roseKnight", "dreamRam"]), W3_MIDBOSS_DMG = 4;
+const W3_BOSS_DMG = { skyCaptain: 4.5 };   // 최종 보스가 중간 보스보다 약하지 않게 (v184)
 let w3Ch = 1, w3MarkOpen = false;
 const W3_OPEN_CH = 2;   // 월드 3: 2장까지 공개 (v178)
 const w3ChOpen = ch => TEST || ch === 1 || (ch <= W3_OPEN_CH && w3Best(ch - 1, 10) > 0);
