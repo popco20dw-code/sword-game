@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v193";
+const GAME_VERSION = "v194";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -4412,7 +4412,7 @@ const CHARS = [
   { key: "dragonSlayer", name: "드래곤 슬레이어", tier: "legend", color: "#d0443a", title: "용을 벤 자",
     line: "킹 드래곤의 비늘이 아직 따뜻하군. 다음은 누구지?", ultName: "용신화", ultCd: lv => 90 - 2 * (lv - 1), unlock: () => (state.bossKills.lair || 0) > 0, lockText: "킹 드래곤 처치 후 등장",
     desc: lv => `패시브 용린의 가호: 기절·빙결·속박·둔화 시간 ${50 + 2 * (lv - 1)}% 감소. ` +
-      `궁극기 용신화 (재사용 ${90 - 2 * (lv - 1)}초): 15초 동안 용으로 변신, 최대 체력 +${50 + 3 * (lv - 1)}% (그만큼 회복), 이동 속도 +${30 + 2 * (lv - 1)}%, 받는 피해 30% 감소, 스킬이 브레스(공격력 ×${fmt(4 + 0.3 * (lv - 1))}, 3초)·발톱 휘두르기(×${fmt(3 + 0.2 * (lv - 1))}, 2초) 2개로 바뀜 (보스 절반).` },
+      `궁극기 용신화 (재사용 ${90 - 2 * (lv - 1)}초): 10초 동안 용으로 변신, 최대 체력 +${50 + 3 * (lv - 1)}% (그만큼 회복), 이동 속도 +${30 + 2 * (lv - 1)}%, 받는 피해 35% 감소, 스킬이 브레스(공격력 ×${fmt(4 + 0.3 * (lv - 1))}, 3초)·발톱 휘두르기(×${fmt(3 + 0.2 * (lv - 1))}, 2초) 2개로 바뀜 (보스 절반).` },
   { key: "hypernova", name: "하이퍼노바", tier: "legend", color: "#ff9fe0", title: "별을 삼킨 자를 쓰러뜨린 자",
     line: "별이 죽을 때, 가장 밝게 빛나는 법이지.", ultName: "블랙홀", ultCd: lv => 100 - 2 * (lv - 1), unlock: () => (state.bossKills.rift || 0) > 0, lockText: "별을 삼킨 자 처치 후 등장",
     desc: lv => `패시브 초신성: 몹을 처치하면 그 자리에서 폭발, 반경 70에 공격력의 ${60 + 4 * (lv - 1)}% (보스 30%, 연쇄 가능). ` +
@@ -5287,7 +5287,7 @@ function castUlt() {
   } else if (k === "dragonSlayer") {
     // 용의 몸: 최대 체력이 늘고 늘어난 만큼 바로 회복, 이동 속도 증가
     const add = Math.round(p.max * (0.5 + 0.03 * (lv - 1)));
-    run.dragon = { t: 15, add, spd: 0.3 + 0.02 * (lv - 1) };
+    run.dragon = { t: 10, add, spd: 0.3 + 0.02 * (lv - 1) };
     p.max += add; p.hp += add;
     run.dcds = [0, 0];
     ring(p.x, p.y, 70, "#ff7a3a");
@@ -6367,7 +6367,7 @@ function hurtPlayer(dmg, el = null) {
   // 돌진 베기 중에는 무적이 아니라 피해 감소
   const guardMul = (isChar("knight") ? 1 - (15 + (cl("knight") - 1)) / 100 : 1) * (1 - run.arm.red / 100) * (1 - run.tree.red / 100);
   if (curMob?.nightmare && p.sleepT > 0) dmg *= 2;   // 악몽: 잠든 상대에게 2배
-  dmg = Math.max(1, Math.round(dmg * resistMul(el) * (p.dash ? 1 - (p.dash.red || 0) : 1) * (run.dragon ? 0.7 : 1) * guardMul));
+  dmg = Math.max(1, Math.round(dmg * resistMul(el) * (p.dash ? 1 - (p.dash.red || 0) : 1) * (run.dragon ? 0.65 : 1) * guardMul));
   p.hp -= dmg;
   if (p.sleepT > 0 && !(p.sleepGrace > 0)) { p.sleepT = 0; fx(p.x, p.y - 36, "깼다!", "#efe6d8", 13); }
   if (curMob?.sleepy) addDrowsy(curMob.sleepy);
