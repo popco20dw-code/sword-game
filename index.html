@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v184";
+const GAME_VERSION = "v185";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -9314,8 +9314,15 @@ Object.assign(W2AI, {
   // 보물 거울 요정: 나에게서 도망치고, 몰리면 순간이동
   mTreasure(m, ax, ay, d, slow, dt) {
     m.state = "fight";
-    let vx = -ax, vy = -ay;
-    if (m.x < 50) vx += 120; if (m.x > W - 50) vx -= 120; if (m.y < 90) vy += 120; if (m.y > H - 50) vy -= 120;
+    // 나에게서 멀어지되, 벽·구석에 가까워지면 가운데 쪽으로 돌아 나가며 벽을 따라 미끄러지듯 도망
+    const dl = Math.hypot(ax, ay) || 1;
+    let vx = -ax / dl, vy = -ay / dl;
+    const edge = Math.min(m.x - 20, W - 20 - m.x, m.y - 60, H - 20 - m.y);
+    if (edge < 110) {
+      const k = 1 - Math.max(0, edge) / 110, cx = W / 2 - m.x, cy = (H + 40) / 2 - m.y, cl = Math.hypot(cx, cy) || 1;
+      const side = (-ay * cx + ax * cy) >= 0 ? 1 : -1;   // 나를 피해 옆으로 도는 방향
+      vx += cx / cl * 1.6 * k + (ay / dl) * side * 1.2 * k; vy += cy / cl * 1.6 * k + (-ax / dl) * side * 1.2 * k;
+    }
     w3Move(m, vx, vy, m.speed * slow, dt);
     m.cd -= dt;
     if (m.cd <= 0 && d < 110) {   // 순간이동: 6초에 한 번, 화면 끝이 아니라 나에게서 130쯤 떨어진 곳으로
@@ -9325,7 +9332,7 @@ Object.assign(W2AI, {
       const p = run.p; let best = null, bestD = -1;
       for (let k = 0; k < 16; k++) {
         const a = k / 16 * Math.PI * 2, x = m.x + Math.cos(a) * FAIRY_TP_DIST, y = m.y + Math.sin(a) * FAIRY_TP_DIST;
-        if (x < 50 || x > W - 50 || y < 100 || y > H - 50) continue;
+        if (x < 90 || x > W - 90 || y < 140 || y > H - 90) continue;   // 구석·벽 근처로는 순간이동하지 않음
         const dd = Math.hypot(x - p.x, y - p.y) + Math.random() * 40;
         if (dd > bestD) { bestD = dd; best = [x, y]; }
       }
@@ -9809,7 +9816,7 @@ function w3View() {
 // ══════════ 월드 3 · 2차: 2장 천공성, 3장 붉은 달의 정원, 차원 각인, 검 각성 ══════════
 W3_CH.push(
   { n: 2, name: "무너지는 천공성", bg: "#3a5a7a", theme: "sky", cap: { sword: 135, armor: 11, char: 7 }, mat: "plume", color: "#bfe0ff", dmgMul: 1.45 },   // v183: 2장 공격력 약 1.5배
-  { n: 3, name: "붉은 달의 정원", bg: "#2a1018", theme: "rose", cap: { sword: 140, armor: 14, char: 8 }, mat: "rose", color: "#ff8fb8", dmgMul: 1.0 },
+  { n: 3, name: "붉은 달의 정원", bg: "#2a1018", theme: "rose", cap: { sword: 140, armor: 14, char: 8 }, mat: "rose", color: "#ff8fb8", dmgMul: 1.5 },   // v185: 2장과 비슷한 비율로
 );
 W3_STAGES[2] = [
   { type: "kill", name: "구름 다리", need: 16, alive: 5, pool: ["sHawk", "sArcher", "sLancer"], pre: 4, par: 50, desc: "구름 위 다리. 발판이 금 가면 곧 무너져요. 창기병은 내가 갈 길을 막아서요." },
@@ -9849,8 +9856,8 @@ Object.assign(W3_MOB, {
   rImp: { name: "도깨비불", color: "#ff7040", hp: 6, dmg: 0.1, speed: 100, r: 11, contact: false },
   skyGolem: { name: "천공 수호병", color: "#a8b8c8", hp: 260, dmg: 0.15, speed: 50, r: 30, boss: true },
   skyCaptain: { name: "천공의 기사단장", color: "#d8e4f8", hp: 340, dmg: 0.16, speed: 70, r: 28, boss: true },
-  roseKnight: { name: "장미 기사", color: "#c83a5a", hp: 280, dmg: 0.15, speed: 70, r: 26, boss: true },
-  lilith: { name: "서큐버스 릴리스", color: "#d04080", hp: 520, dmg: 0.16, speed: 65, r: 28, boss: true },
+  roseKnight: { name: "장미 기사", color: "#c83a5a", hp: 380, dmg: 0.15, speed: 70, r: 26, boss: true },
+  lilith: { name: "서큐버스 릴리스", color: "#d04080", hp: 720, dmg: 0.16, speed: 65, r: 28, boss: true },
   lilithDecoy: { name: "릴리스의 환영", color: "#d04080", hp: 6, dmg: 0, speed: 65, r: 28, contact: false },
 });
 // 일반 스테이지 몹은 더 단단하고 세게 (v116)
@@ -9858,7 +9865,7 @@ const W3_NORMAL_HP = 1.5, W3_NORMAL_DMG = 1.45;
 const killLimit = d => d.limit || d.par + 15;   // 섬멸 제한 시간 (★★★ 기준 + 15초)
 const W3_WAVE_MUL = 2;   // 연전: 적어 둔 일반 몹을 두 배로
 const W3_MIDBOSS = new Set(["mirrorKnight", "skyGolem", "roseKnight", "dreamRam"]), W3_MIDBOSS_DMG = 4;
-const W3_BOSS_DMG = { skyCaptain: 4.5 };   // 최종 보스가 중간 보스보다 약하지 않게 (v184)
+const W3_BOSS_DMG = { skyCaptain: 4.5, lilith: 4.5 };   // 최종 보스가 중간 보스보다 약하지 않게 (v184)
 let w3Ch = 1, w3MarkOpen = false;
 const W3_OPEN_CH = 2;   // 월드 3: 2장까지 공개 (v178)
 const w3ChOpen = ch => TEST || ch === 1 || (ch <= W3_OPEN_CH && w3Best(ch - 1, 10) > 0);
