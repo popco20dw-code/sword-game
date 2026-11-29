@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v203";
+const GAME_VERSION = "v204";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -10276,7 +10276,7 @@ W3_STAGES[5] = [
   { type: "waves", name: "모든 장의 기억", waves: [["mWolf", "mArcher", "mGuard", "mShade", "mSprite"], ["sHawk", "sLancer", "sMage", "sPriest", "sArcher"], ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], ["dSheep", "dFairy", "dNightmare", "dNightmare", "dSheep"]], par: 95, desc: "네 장의 몹 무리가 차례로 몰려와요." },
   { type: "kill", name: "왕좌의 계단", need: 30, alive: 7, pool: ["sPriest", "mGuard", "dNightmare", "rImp", "sLancer", "mArcher"], pre: 6, par: 33, limit: 38, desc: "왕좌 앞 마지막 계단. 38초 안에 30마리 처치." },
   { type: "boss", name: "세계를 그린 자, 아르케", boss: "arche", par: 600, noRevive: true,
-    desc: "최종 보스. 5막 연속 전투, 부활 금지, 쓰러지면 처음부터. 1막 초안(붓질·잉크) → 2막 규칙 다시 쓰기(액자·색칠 공부) → 3막 거울(고쳐 그리는 선을 끊기) → 4막 지우개(틈으로 피하기·지난 보스 다시 그리기) → 5막 마지막 한 줄(원고지 탄막 60초 → 4초 안에 마지막 일격)." },
+    desc: "최종 보스. 5막 연속 전투, 부활 금지, 쓰러지면 처음부터. 1막 초안(붓질·잉크) → 2막 규칙 다시 쓰기(액자·색칠 공부) → 3막 거울(고쳐 그리는 선을 끊기) → 4막 지우개(틈으로 피하기·지난 보스 다시 그리기·때리면 원이 넓어짐) → 5막 마지막 한 줄(원고지 탄막 60초 → 4초 안에 마지막 일격)." },
 ];
 Object.assign(W3_MOB, {
   dSheep: { name: "꿈 양", color: "#f0ecff", hp: 6, dmg: 0.11, speed: 105, r: 14, ai: "mWolf", sleepy: 55 },   // 두 대 맞으면 잠듦
@@ -10322,7 +10322,7 @@ function archeJump(m, S) {
   if (n === 2) m.hp = m.max * 0.79;
   if (n === 3) { m.act = 1; m.hp = m.max * 0.59; }
   if (n === 4) { m.act = 2; m.hp = m.max * 0.59; S.clone = { dead: true }; }
-  if (n === 5) { m.act = 3; m.hp = m.max * 0.24; }
+  if (n === 5) { m.act = 3; m.hp = m.max * (ARCHE_ACT5_AT - 0.01); }
   if (n > 1) fx(W / 2, 150, `테스트: ${n}막부터 시작`, "#9fd0ff", 14);
 }
 function archeTick(m, dt) {
@@ -10359,7 +10359,17 @@ function archeTick(m, dt) {
   if (m.act === 3) {
     S.sketchT = (S.sketchT ?? 3) - dt;
     if (S.sketchT <= 0 && w3Alive(o => !o.boss).length < 4) { S.sketchT = 4; w3Spawn(w3Pick(["mWolf", "sLancer", "dNightmare", "rMaid", "mArcher"])); }
-    if (m.hp < m.max * 0.25) { go(4, "5막 · 마지막 한 줄 — 60초 버티세요"); m.ghost = 99; S.surv = 0; w.collapse = null; for (const o of run.mobs) if (!o.boss && !o.dead) { o.dead = true; ring(o.x, o.y, 20, "#f0d890"); } }
+    // 붕괴하는 원: 아르케에게 체력의 3%만큼 피해를 넣을 때마다 원이 다시 넓어짐 (v204)
+    if (w.collapse) {
+      S.lastHp ??= m.hp;
+      S.eraseDmg = (S.eraseDmg || 0) + Math.max(0, S.lastHp - m.hp); S.lastHp = m.hp;
+      if (S.eraseDmg >= m.max * ARCHE_WIDEN_PER) {
+        S.eraseDmg -= m.max * ARCHE_WIDEN_PER;
+        const c = w.collapse, before = c.r; c.r = Math.min(330, c.r + ARCHE_WIDEN_R);
+        if (c.r > before) { ring(W / 2, H / 2, c.r, "#f0d890"); fx(W / 2, H / 2 - 40, "원이 넓어져요!", "#f0d890", 14); sfx("gem"); }
+      }
+    }
+    if (m.hp < m.max * ARCHE_ACT5_AT) { go(4, "5막 · 마지막 한 줄 — 60초 버티세요"); m.ghost = 99; S.surv = 0; w.collapse = null; for (const o of run.mobs) if (!o.boss && !o.dead) { o.dead = true; ring(o.x, o.y, 20, "#f0d890"); } }
   }
   if (m.act === 4) {
     S.surv += dt; m.mode = "archeWait"; m.x += (W / 2 - m.x) * dt; m.y += (100 - m.y) * dt;
@@ -10470,6 +10480,8 @@ w3BossMode = function (m, dt, done) {
 
 // ── 아르케 고유 패턴 (v197) ──
 const ARCHE_FRAME_H = 100;   // 액자 반지름 (v201: 78 → 100, 한 변 156 → 200)
+const ARCHE_ACT5_AT = 0.4;   // 5막으로 넘어가는 체력 (v204: 25% → 40%, 4막을 짧게)
+const ARCHE_WIDEN_PER = 0.03, ARCHE_WIDEN_R = 60;   // 4막: 체력 3%만큼 때릴 때마다 원 반지름 +60
 const ARCHE_INK_SLOW = 0.4;   // 잉크 웅덩이 안에서 이동 속도 −40% (v200: −70%는 너무 셈)
 const ARCHE_GLYPHS = ["끝", "선", "획", "점", "글", "꿈", "별", "길"], ARCHE_FINAL_WIN = 4;
 const ARCHE_PAINT = [["255,95,86", "빨강"], ["255,210,74", "노랑"], ["95,170,255", "파랑"], ["110,210,120", "초록"]];
