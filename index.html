@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v194";
+const GAME_VERSION = "v195";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -9874,7 +9874,7 @@ const W3_NORMAL_HP = 1.5, W3_NORMAL_DMG = 1.45;
 const killLimit = d => d.limit || d.par + 15;   // 섬멸 제한 시간 (★★★ 기준 + 15초)
 const W3_WAVE_MUL = 2;   // 연전: 적어 둔 일반 몹을 두 배로
 const W3_MIDBOSS = new Set(["mirrorKnight", "skyGolem", "roseKnight", "dreamRam"]), W3_MIDBOSS_DMG = 4;
-const W3_BOSS_DMG = { skyCaptain: 4.5, lilith: 4.5 };   // 최종 보스 공격력 (장미 기사는 중간 보스 4배 그대로)   // 최종 보스가 중간 보스보다 약하지 않게 (v184)
+const W3_BOSS_DMG = { skyCaptain: 4.5, lilith: 4.5, nirvana: 4.5 };   // 최종 보스 공격력 (장미 기사는 중간 보스 4배 그대로)   // 최종 보스가 중간 보스보다 약하지 않게 (v184)
 let w3Ch = 1, w3MarkOpen = false;
 const W3_OPEN_CH = 3;   // 월드 3: 3장까지 공개 (v189)
 const w3ChOpen = ch => TEST || ch === 1 || (ch <= W3_OPEN_CH && w3Best(ch - 1, 10) > 0);
@@ -10246,7 +10246,7 @@ const w3FirstRune = (ch, n) => 10 + 2 * n + 10 * (ch - 1);
 
 // ══════════ 월드 3 · 3차: 4장 잠의 신전, 5장 끝의 왕좌, 최종 보스 아르케 ══════════
 W3_CH.push(
-  { n: 4, name: "잠의 신전", bg: "#141838", theme: "dream", cap: { sword: 145, armor: 17, char: 9 }, mat: "dream", color: "#b8a8ff", dmgMul: 1.0 },
+  { n: 4, name: "잠의 신전", bg: "#141838", theme: "dream", cap: { sword: 145, armor: 17, char: 9 }, mat: "dream", color: "#b8a8ff", dmgMul: 1.5 },   // v195: 앞 장(2·3장)과 비슷한 비율로
   { n: 5, name: "끝의 왕좌", bg: "#e8e0cc", theme: "void", cap: { sword: 150, armor: 20, char: 10 }, mat: "ink", color: "#f0d890", dmgMul: 1.05 },
 );
 W3_STAGES[4] = [
@@ -10278,8 +10278,8 @@ Object.assign(W3_MOB, {
   dSheep: { name: "꿈 양", color: "#f0ecff", hp: 6, dmg: 0.11, speed: 105, r: 14, ai: "mWolf", sleepy: 55 },   // 두 대 맞으면 잠듦
   dFairy: { name: "잠 요정", color: "#c8b8ff", hp: 5, dmg: 0.08, speed: 85, r: 11, contact: false, ai: "mArcher", shot: { sleep: 55 } },   // 두 대 맞으면 잠듦
   dNightmare: { name: "악몽 그림자", color: "#2a2040", hp: 8, dmg: 0.15, speed: 105, r: 14, ai: "mShade", nightmare: true, sleepy: 55 },
-  dreamRam: { name: "꿈 수호 양", color: "#e8e0ff", hp: 300, dmg: 0.15, speed: 65, r: 28, boss: true, sleepy: 18 },
-  nirvana: { name: "꿈의 여신 니르바", color: "#b8a8ff", hp: 560, dmg: 0.16, speed: 55, r: 28, boss: true, sleepy: 20 },
+  dreamRam: { name: "꿈 수호 양", color: "#e8e0ff", hp: 410, dmg: 0.15, speed: 65, r: 28, boss: true, sleepy: 18 },
+  nirvana: { name: "꿈의 여신 니르바", color: "#b8a8ff", hp: 770, dmg: 0.16, speed: 55, r: 28, boss: true, sleepy: 20 },
   arche: { name: "세계를 그린 자, 아르케", color: "#2a2418", hp: 3500, dmg: 0.17, speed: 60, r: 32, boss: true },
   aClone: { name: "그려진 나", color: "#efe6d8", hp: 120, dmg: 0.14, speed: 120, r: 13, boss: false },
 });
