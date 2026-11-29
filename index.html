@@ -856,6 +856,9 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 .pop { position: absolute; pointer-events: none; font-family: var(--mono); font-size: 18px; color: var(--warn); animation: pop .7s ease-out forwards; }
 @keyframes pop { to { transform: translateY(-48px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pop { animation-duration: .01s; } }
+.arche-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.arche-acts span { width: 100%; font-size: 12px; opacity: .75; }
+.arche-acts button { flex: 1; min-width: 48px; padding: 8px 0; border-radius: 10px; }
 </style>
 
 <main>
@@ -1054,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v201";
+const GAME_VERSION = "v202";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -10238,6 +10241,7 @@ w3View = function () {
       <ul><li>목표: ${goal}</li><li>★ 클리어 · ★ 체력 50% 이상 남기기 · ★ ${sel.par}초 안에</li>
         <li>${best ? "다시 깨기: 룬석 3 · 소울 5" : `첫 클리어: 별의 파편 ${w3FirstStar(w3Ch, w3Sel)} · 룬석 ${w3FirstRune(w3Ch, w3Sel)} · 강화석 8 · 소울 40${sel.type === "boss" ? " · 뽑기권 1" : ""}`}${sel.type === "boss" ? ` · 매번 ${matName(ch.mat)} 1~5개${w3Sel === 10 ? "(+2)" : ""} · 뽑기권 25%` : ""}</li></ul>
       <button class="go" data-zone="w3:${w3Ch}:${w3Sel}" ${open ? "" : "disabled"}>${open ? "도전" : "앞 스테이지를 먼저 깨야 해요"}</button>
+      ${TEST && sel.boss === "arche" ? `<div class="arche-acts"><span>테스트: 막 골라 시작</span>${[1, 2, 3, 4, 5].map(n => `<button data-zone="w3:${w3Ch}:${w3Sel}" data-arche-act="${n}">${n}막</button>`).join("")}</div>` : ""}
     </div>`;
 };
 const w3FirstStar = (ch, n) => 15 + 5 * n + 20 * (ch - 1);
@@ -10311,9 +10315,20 @@ const ARCHE_RULES = [
   { key: "manual", text: "자동 공격 꺼짐 · 화면을 톡톡(PC: X)으로 베기" }, { key: "slow", text: "느린 시간 · 이동 속도 절반" },
 ];
 const archeAct = m => m.act || 0;
+let archeStartAct = 0;   // 테스트 서버 전용: 아르케를 n막부터 시작
+// 시작 막으로 건너뛰기: 바로 앞 막의 넘어가는 조건을 만들어 두면 다음 틱에 원래 연출 그대로 넘어감
+function archeJump(m, S) {
+  const n = archeStartAct; archeStartAct = 0; m.jumped = true;
+  if (n === 2) m.hp = m.max * 0.79;
+  if (n === 3) { m.act = 1; m.hp = m.max * 0.59; }
+  if (n === 4) { m.act = 2; m.hp = m.max * 0.59; S.clone = { dead: true }; }
+  if (n === 5) { m.act = 3; m.hp = m.max * 0.24; }
+  if (n > 1) fx(W / 2, 150, `테스트: ${n}막부터 시작`, "#9fd0ff", 14);
+}
 function archeTick(m, dt) {
   const S = run.stage, p = run.p, w = run.w2;
   m.act ||= 0;
+  if (TEST && archeStartAct && !m.jumped) archeJump(m, S);
   archeFx(m, dt);
   const go = (n, text) => { S.frame = S.paint = S.eraser = S.retouch = null; S.inks = []; m.act = n; m.mode = "howl"; m.timer = 1.4; run.quake = 0.4; ring(m.x, m.y, 140, "#f0d890"); sfx("bossIn"); fx(W / 2, H / 2 - 80, text, "#f0d890", 20); };
   if (m.act === 0 && m.hp < m.max * 0.8) { go(1, "2막 · 규칙 다시 쓰기"); S.ruleT = 0; }
@@ -11888,7 +11903,7 @@ $("zones").addEventListener("click", e => {
   if (e.target.closest("[data-goto]")) { growView = "chars"; showTab("grow"); }
   if (e.target.closest("[data-chal]")) startChallenge(e.target.closest("[data-chal]").dataset.chal);
   else if (pick) useChar(pick.dataset.pickChar);
-  else if (zone) enterZone(zone.dataset.zone);
+  else if (zone) { archeStartAct = TEST ? +(zone.dataset.archeAct || 0) : 0; enterZone(zone.dataset.zone); }
   else if (learn) learnSkill(learn.dataset.learn);
   else if (equip) toggleEquip(equip.dataset.equip);
 });
