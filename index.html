@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v181";
+const GAME_VERSION = "v182";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1624,6 +1624,9 @@ const DUNGEON2 = {
     { kind: "devourer", name: "??? 별을 삼킨 자 · 진", color: "#ff9fe0", hp: DG2_TRUE_HP, dmg: DG2_DMG + 350, speed: 70, r: 44, mat: "score", hidden: true },
   ],
 };
+// v182: 월드 2 사냥터 몹·보스 공격력 1.5배 ("개미딜" 피드백). 별의 던전은 따로 맞춘 값이라 그대로
+const W2_DMG_MUL = 1.5;
+for (const z of ZONES2) { for (const k of ["mob", "alt", "boss"]) if (z[k]?.dmg) z[k].dmg = Math.round(z[k].dmg * W2_DMG_MUL); }
 const dungeon2Open = () => TEST || (state.bossKills.rift || 0) > 0;
 const world2Open = () => TEST || (state.bossKills.lair || 0) > 0;
 const SAW_RAILS = [210, 420];   // 태엽 시계탑 톱날 레일의 높이
