@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v209";
+const GAME_VERSION = "v210";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1145,7 +1145,7 @@ const ITEMS = {
   sword: {
     label: "검",
     art: "#g-sword", viewBox: "0 0 60 200",
-    max: TEST ? 150 : 140,   // 월드 3 공개된 장(3장)까지: +140 붉은 달의 검 (데이터는 +150까지 있음)
+    max: 150,   // 월드 3 전부 공개 (v210): +150 차원을 가르는 검
     names: ["나무 검", "철 검", "미스릴 검", "마검", "전설의 검", "다이아몬드 검", "별빛 검", "신화의 검",
             "천공의 검", "용살검", "창세의 검", "기사왕의 검", "빙룡검",
             "명계의 검", "뇌신검", "업화검", "용왕검",
@@ -9879,7 +9879,7 @@ const W3_WAVE_MUL = 2;   // 연전: 적어 둔 일반 몹을 두 배로
 const W3_MIDBOSS = new Set(["mirrorKnight", "skyGolem", "roseKnight", "dreamRam"]), W3_MIDBOSS_DMG = 4;
 const W3_BOSS_DMG = { skyCaptain: 4.5, lilith: 4.5, nirvana: 4.5, arche: 4.5 };   // 최종 보스 공격력 (장미 기사는 중간 보스 4배 그대로)   // 최종 보스가 중간 보스보다 약하지 않게 (v184)
 let w3Ch = 1, w3MarkOpen = false;
-const W3_OPEN_CH = 3;   // 월드 3: 3장까지 공개 (v189)
+const W3_OPEN_CH = 5;   // 월드 3: 5장까지 전부 공개 (v210)
 const w3ChOpen = ch => TEST || ch === 1 || (ch <= W3_OPEN_CH && w3Best(ch - 1, 10) > 0);
 
 // ── 차원 각인: 월드 3 별 1개 = 1점. 월드 3 안에서만 적용 ──
@@ -12323,7 +12323,7 @@ function normalize(s) {
     quest: s.quest ?? 0,
     bossKills: { ...(s.bossKills || {}) },
     ended: !!s.ended,
-    ended3: TEST && !!s.ended3,   // 월드 3 완성 전에는 세 번째 엔딩 기록 초기화
+    ended3: !!s.ended3,
     char: s.char && CH[s.char] && (s.chars || {})[s.char] ? s.char : "adventurer",
     charLv: { ...(s.charLv || {}) },
     shards: { ...(s.shards || {}) },
