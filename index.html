@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v192";
+const GAME_VERSION = "v193";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -4377,6 +4377,7 @@ const CHAR_TIER = {
 const cl = key => { const lv = state.charLv?.[key] || 1; return syncCap ? Math.min(lv, syncCap.char) : lv; };   // 캐릭터 레벨 (월드 3은 상한)
 // v188: 폭풍술사 낙뢰 배율 ×3 → ×2.5, 간격 2배
 const STORM_MULT = lv => 2.5 + 0.25 * (lv - 1), STORM_CD = lv => 2 * (4 - 0.1 * (lv - 1));
+const HOLE_DUR = 3;   // 하이퍼노바 블랙홀 지속 시간 (v193: 5초 → 3초)
 const CHARS = [
   { key: "adventurer", name: "모험가", tier: "base", color: "#efe6d8",
     desc: lv => `특별한 능력은 없지만 처음부터 함께하는 기본 캐릭터. 레벨마다 공격력 +${lv - 1}%.` },
@@ -4415,7 +4416,7 @@ const CHARS = [
   { key: "hypernova", name: "하이퍼노바", tier: "legend", color: "#ff9fe0", title: "별을 삼킨 자를 쓰러뜨린 자",
     line: "별이 죽을 때, 가장 밝게 빛나는 법이지.", ultName: "블랙홀", ultCd: lv => 100 - 2 * (lv - 1), unlock: () => (state.bossKills.rift || 0) > 0, lockText: "별을 삼킨 자 처치 후 등장",
     desc: lv => `패시브 초신성: 몹을 처치하면 그 자리에서 폭발, 반경 70에 공격력의 ${60 + 4 * (lv - 1)}% (보스 30%, 연쇄 가능). ` +
-      `궁극기 블랙홀 (재사용 ${100 - 2 * (lv - 1)}초): 5초 동안 모든 적을 끌어모아 0.5초마다 공격력 ×3, 마지막에 ×${15 + (lv - 1)} 대폭발 (보스 절반).` },
+      `궁극기 블랙홀 (재사용 ${100 - 2 * (lv - 1)}초): ${HOLE_DUR}초 동안 모든 적을 끌어모아 0.5초마다 공격력 ×3, 마지막에 ×${15 + (lv - 1)} 대폭발 (보스 절반).` },
 ];
 const CH = Object.fromEntries(CHARS.map(c => [c.key, c]));
 const isChar = key => state.char === key;
@@ -5294,7 +5295,7 @@ function castUlt() {
     sfx("buff");
     setupSkillButtons();
   } else if (k === "hypernova") {
-    run.hole = { x: p.x, y: p.y, t: 5, tick: 0.5, fin: 15 + (lv - 1) };
+    run.hole = { x: p.x, y: p.y, t: HOLE_DUR, tick: 0.5, fin: 15 + (lv - 1) };
     sfx("thunder");
   } else if (k === "painter") {
     painterUlt(lv);
@@ -5479,7 +5480,7 @@ function drawUltUnder(t) {
     ctx.restore();
   }
   if (r.hole) {
-    const h = r.hole, grow = Math.min(1, (5 - h.t) / 0.4), R = HOLE_R * grow;
+    const h = r.hole, grow = Math.min(1, (HOLE_DUR - h.t) / 0.4), R = HOLE_R * grow;
     ctx.save();
     const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, R);
     g.addColorStop(0, "rgba(0,0,0,.95)");
