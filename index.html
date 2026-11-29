@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v182";
+const GAME_VERSION = "v183";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -9808,7 +9808,7 @@ function w3View() {
 
 // ══════════ 월드 3 · 2차: 2장 천공성, 3장 붉은 달의 정원, 차원 각인, 검 각성 ══════════
 W3_CH.push(
-  { n: 2, name: "무너지는 천공성", bg: "#3a5a7a", theme: "sky", cap: { sword: 135, armor: 11, char: 7 }, mat: "plume", color: "#bfe0ff", dmgMul: 0.95 },
+  { n: 2, name: "무너지는 천공성", bg: "#3a5a7a", theme: "sky", cap: { sword: 135, armor: 11, char: 7 }, mat: "plume", color: "#bfe0ff", dmgMul: 1.45 },   // v183: 2장 공격력 약 1.5배
   { n: 3, name: "붉은 달의 정원", bg: "#2a1018", theme: "rose", cap: { sword: 140, armor: 14, char: 8 }, mat: "rose", color: "#ff8fb8", dmgMul: 1.0 },
 );
 W3_STAGES[2] = [
