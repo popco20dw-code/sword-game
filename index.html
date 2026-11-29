@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v180";
+const GAME_VERSION = "v181";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1914,8 +1914,12 @@ function profileExtra(p) {
   const goal = `목표 ${Math.min((p.quest | 0) + 1, QUESTS.length)}/${QUESTS.length}${p.ended ? " · 월드 2" : ""}`;
   const cn = CHARS.find(c => c.key === p.char)?.name, clv = p.build?.charLv | 0;
   const ch = cn && (clv > 1 ? `${cn} Lv${Math.min(clv, CHAR_MAX)}` : cn);
+  const w3 = p.w3?.top && /^\d+-\d+$/.test(p.w3.top) ? `월드 3 <em>${esc(p.w3.top)}</em> · ★<em>${p.w3.stars | 0}</em>` : "";
+  const dg2 = p.dg2Best ? `별의 던전 <em>${p.dg2Best | 0}/${DUNGEON2.bosses.length}</em>${p.dg2Clears ? ` (클리어 ${p.dg2Clears | 0}회)` : ""}` : "";
+  const chal = Object.keys(p.chal || {}).length ? `극악 도전 <em>${Object.keys(p.chal).length}/${CHAL.length}</em>` : "";
+  const line2 = [w3, dg2, chal].filter(Boolean).join(" · ");
   return `장인 Lv <em>${p.mlv | 0}</em> · 최대 보스 <em>${esc(boss)}</em> · 던전 <em>${p.dungeonBest | 0}/${DUNGEON.bosses.length}</em>` +
-    ` · ${goal}${ch ? " · " + esc(ch) : ""}` + armorLine(p.build?.armor);
+    ` · ${goal}${ch ? " · " + esc(ch) : ""}` + (line2 ? `<br>${line2}` : "") + armorLine(p.build?.armor);
 }
 
 function armorLine(a) {
@@ -12132,6 +12136,8 @@ function profileData() {
     chal: Object.fromEntries(Object.entries(state.chal || {}).filter(([k, v]) => v.done && CHAL.some(c => c.id === k)).map(([k, v]) => [k, v.at || 1])), sword, best: Math.max(state.best | 0, sword), pick: state.pick | 0,
     gold: Math.max(0, Math.floor(state.gold)), mlv: state.mlv | 0, quest: state.quest | 0, ended: !!state.ended,
     maxBoss, w2Boss, dungeonBest: Math.min(DUNGEON.bosses.length, state.dungeonBest | 0), dungeonClears: state.dungeonClears | 0,
+    dg2Best: Math.min(DUNGEON2.bosses.length, state.dungeon2Best | 0), dg2Clears: state.dungeon2Clears | 0,
+    w3: (() => { let top = "", stars = 0; for (const [k, v] of Object.entries(state.w3?.best || {})) { stars += v | 0; const [c, n] = k.split("-").map(Number), [tc, tn] = top ? top.split("-").map(Number) : [0, 0]; if (c > tc || (c === tc && n > tn)) top = k; } return { top, stars }; })(),
     char: state.char, build: { equip: state.equip, skills: state.skills, traits: state.traits, charLv: cl(state.char),
       armor: Object.fromEntries(ARMOR_SLOTS.map(sl => { const id = state.armor.equip[sl.key]; return [sl.key, id ? [id, armorLv(id)] : null]; })) },
   }));
