@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v207";
+const GAME_VERSION = "v208";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -10450,6 +10450,7 @@ W2AI.aClone = function (m, ax, ay, d, slow, dt) {
 };
 W2_BOSS.add("dreamRam"); W2_BOSS.add("nirvana"); W2_BOSS.add("arche");
 W2_PATTERNS.dreamRam = ["kDash", "sheepRun", "lullaby", "kShards", "kDash"];
+const NIRVANA_LAMP_T = 6;   // 깊은 잠 등불 제한 시간 (v208: 8초 → 6초)
 W2_PATTERNS.nirvana = ["lullaby", "sheepRun", "nightmare", "dreamFlip", "lullaby", "deepSleep"];
 W2_PATTERNS.arche = ARCHE_ACTS[0].pool;
 const _w2Pick = w2Pick;
@@ -10468,9 +10469,9 @@ Object.assign(W2_START, {
   sheepRun(m, p, w, toP, E) { m.mode = "howl"; m.timer = 0.8; for (let k = 0; k < (E ? 4 : 3); k++) { const y = clamp(p.y + (k - 1) * 90 + (Math.random() - 0.5) * 40, 80, H - 30); w2Lane([0, y, W, y], 40, 0.9 + k * 0.3, m.dmg * 0.7, m, "wind"); } fx(W / 2, 140, "양 떼가 지나가요!", "#f0ecff", 15); },
   nightmare(m, p, w, toP, E) { m.mode = "howl"; m.timer = 0.6; const n = (p.sleepT > 0 ? 3 : 2) + (E ? 1 : 0); if (w3Alive(o => !o.boss).length < 6) for (let k = 0; k < n; k++) w3Spawn("dNightmare"); fx(m.x, m.y - m.r - 18, "악몽!", "#8a78c8", 15); },
   dreamFlip(m, p, w, toP, E) { m.mode = "howl"; m.timer = 0.6; p.invertT = (E ? 3 : 2.4) * ccMul(); fx(p.x, p.y - 36, "꿈 뒤집기! 조작이 반대로", "#c8b8ff", 15); sfx("stun"); },
-  deepSleep(m, p, w, toP, E) {
+  deepSleep(m, p, w, toP, E) {   // 깊은 잠: NIRVANA_LAMP_T초 안에 등불 3개를 모두 꺼야 함
     if (!E) return W2_START.lullaby(m, p, w, toP, E);
-    m.mode = "deepsleep"; m.timer = 8;
+    m.mode = "deepsleep"; m.timer = NIRVANA_LAMP_T;
     run.stage.lamps = [[80, 200], [W - 80, 220], [W / 2, H - 90]].map(([x, y]) => ({ x, y, lit: true }));
     fx(W / 2, 140, "깊은 잠! 등불 3개를 모두 끄세요", "#b8a8ff", 18); sfx("bossIn");
   },
@@ -10670,7 +10671,7 @@ drawW3 = function (r, t) {
   _drawW3b(r, t);
   if (S?.lamps) for (const l of S.lamps) { ctx.save(); if (l.lit) { ctx.shadowColor = "#ffe9a8"; ctx.shadowBlur = 20; } blob(l.x, l.y, 12, 12, l.lit ? "#ffe9a8" : "#3a3450"); ctx.restore();
     ctx.strokeStyle = l.lit ? "rgba(255,233,168,.8)" : "rgba(120,110,150,.6)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(l.x, l.y, 28, 0, Math.PI * 2); ctx.stroke(); }
-  for (const m of r.mobs) if (m.mode === "deepsleep" && !m.dead) { const k = 1 - m.timer / 8; ctx.fillStyle = `rgba(30,20,70,${0.1 + 0.35 * k})`; ctx.fillRect(0, 0, W, H); }
+  for (const m of r.mobs) if (m.mode === "deepsleep" && !m.dead) { const k = 1 - m.timer / NIRVANA_LAMP_T; ctx.fillStyle = `rgba(30,20,70,${0.1 + 0.35 * k})`; ctx.fillRect(0, 0, W, H); }
   if (p.sleepT > 0) { ctx.fillStyle = "#c8b8ff"; ctx.font = "16px sans-serif"; ctx.textAlign = "center"; for (let i = 0; i < 3; i++) ctx.fillText("z", p.x + 10 + i * 7, p.y - 18 - i * 9 - (t * 20 % 9)); }
   // 아르케: 막마다 화면 연출
   const a = S?.bossM && S.bossM.kind === "arche" ? S.bossM : null;
