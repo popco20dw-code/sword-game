@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v206";
+const GAME_VERSION = "v207";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -5186,7 +5186,7 @@ function enterZone(key) {
     const ref = Math.round(W3_HP_REF * hpOf(zone.cap.sword) / hpOf(130));
     run.p.max = run.p.hp = ref;
   }
-  run.noRevive = !!zone.w3?.def.noRevive || zone.w3?.def.type === "escape" || zone.w3?.def.type === "survive";   // 미로·버티기는 부활 금지
+  run.noRevive = w3NoRevive(zone.w3?.def);
   run.awakeCd = 0;
   $("awakebtn").hidden = !awakeOpen();
   $("awakebtn").querySelector(".g").innerHTML = state.sword >= 150 ? "차원<br>절단" : "차원<br>베기";
@@ -9818,7 +9818,7 @@ function w3View() {
     <div class="w3-card ${sel.type === "boss" ? "boss" : ""}">
       <div class="w3-t"><span>${ic} ${tn}</span><b>1-${w3Sel} ${sel.name}</b>${best ? `<em>${"★".repeat(best)}${"☆".repeat(3 - best)}</em>` : ""}</div>
       <p>${sel.desc}</p>
-      <ul><li>목표: ${goal}</li><li>★ 클리어 · ★ 체력 50% 이상 남기기 · ★ ${sel.par}초 안에</li>
+      <ul><li>목표: ${goal}${w3NoRevive(sel) ? " · <b>부활 금지</b>" : ""}</li><li>★ 클리어 · ★ 체력 50% 이상 남기기 · ★ ${sel.par}초 안에</li>
         <li>${best ? "다시 깨기: 룬석 3 · 소울 5" : `첫 클리어: 별의 파편 ${15 + 5 * w3Sel} · 룬석 ${10 + 2 * w3Sel} · 강화석 8 · 소울 40${sel.type === "boss" ? " · 뽑기권 1" : ""}`}${sel.type === "boss" ? ` · 매번 ${matName(ch.mat)} 1~5개${w3Sel === 10 ? "(+2)" : ""} · 뽑기권 25%` : ""}</li></ul>
       <button class="go" data-zone="w3:1:${w3Sel}" ${open ? "" : "disabled"}>${open ? "도전" : "앞 스테이지를 먼저 깨야 해요"}</button>
     </div>`;
@@ -10238,12 +10238,13 @@ w3View = function () {
     <div class="w3-card ${sel.type === "boss" ? "boss" : ""}">
       <div class="w3-t"><span>${ic} ${tn}</span><b>${w3Ch}-${w3Sel} ${sel.name}</b>${best ? `<em>${"★".repeat(best)}${"☆".repeat(3 - best)}</em>` : ""}</div>
       <p>${sel.desc}</p>
-      <ul><li>목표: ${goal}</li><li>★ 클리어 · ★ 체력 50% 이상 남기기 · ★ ${sel.par}초 안에</li>
+      <ul><li>목표: ${goal}${w3NoRevive(sel) ? " · <b>부활 금지</b>" : ""}</li><li>★ 클리어 · ★ 체력 50% 이상 남기기 · ★ ${sel.par}초 안에</li>
         <li>${best ? "다시 깨기: 룬석 3 · 소울 5" : `첫 클리어: 별의 파편 ${w3FirstStar(w3Ch, w3Sel)} · 룬석 ${w3FirstRune(w3Ch, w3Sel)} · 강화석 8 · 소울 40${sel.type === "boss" ? " · 뽑기권 1" : ""}`}${sel.type === "boss" ? ` · 매번 ${matName(ch.mat)} 1~5개${w3Sel === 10 ? "(+2)" : ""} · 뽑기권 25%` : ""}</li></ul>
       <button class="go" data-zone="w3:${w3Ch}:${w3Sel}" ${open ? "" : "disabled"}>${open ? "도전" : "앞 스테이지를 먼저 깨야 해요"}</button>
       ${TEST && sel.boss === "arche" ? `<div class="arche-acts"><span>테스트: 막 골라 시작</span>${[1, 2, 3, 4, 5].map(n => `<button data-zone="w3:${w3Ch}:${w3Sel}" data-arche-act="${n}">${n}막</button>`).join("")}</div>` : ""}
     </div>`;
 };
+const w3NoRevive = d => !!d && (d.noRevive || ["escape", "survive", "kill"].includes(d.type));   // 미로·버티기·섬멸·아르케는 부활 금지 (v207: 섬멸 추가)
 const w3FirstStar = (ch, n) => 15 + 5 * n + 20 * (ch - 1);
 const w3FirstRune = (ch, n) => 10 + 2 * n + 10 * (ch - 1);
 
