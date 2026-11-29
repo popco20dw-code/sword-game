@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v200";
+const GAME_VERSION = "v201";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -10436,6 +10436,7 @@ w3BossMode = function (m, dt, done) {
 };
 
 // ── 아르케 고유 패턴 (v197) ──
+const ARCHE_FRAME_H = 100;   // 액자 반지름 (v201: 78 → 100, 한 변 156 → 200)
 const ARCHE_INK_SLOW = 0.4;   // 잉크 웅덩이 안에서 이동 속도 −40% (v200: −70%는 너무 셈)
 const ARCHE_GLYPHS = ["끝", "선", "획", "점", "글", "꿈", "별", "길"], ARCHE_FINAL_WIN = 4;
 const ARCHE_PAINT = [["255,95,86", "빨강"], ["255,210,74", "노랑"], ["95,170,255", "파랑"], ["110,210,120", "초록"]];
@@ -10508,7 +10509,7 @@ Object.assign(W2_START, {
     const S = run.stage;
     if (S.paint || S.eraser) return W2_START.aStroke(m, p, w, toP, E);
     m.mode = "howl"; m.timer = 0.8;
-    const f = S.frame = { x: clamp(p.x, 100, W - 100), y: clamp(p.y, 170, H - 100), h: 78, t: 3.6, max: 3.6, lock: 0.6 };
+    const fh = ARCHE_FRAME_H, f = S.frame = { x: clamp(p.x, fh + 12, W - fh - 12), y: clamp(p.y, fh + 80, H - fh - 12), h: fh, t: 3.6, max: 3.6, lock: 0.6 };
     for (let j = 0; j < (E ? 6 : 4); j++) w2Later(0.7 + j * 0.5, () => { if (m.dead || S.frame !== f) return; w2Boom(run.p.x, run.p.y, 34, 0.7, m.dmg * 0.6, "240,216,144", m); });
     fx(f.x, f.y - f.h - 14, "액자에 갇혀요!", "#f0d890", 15); sfx("learn");
   },
