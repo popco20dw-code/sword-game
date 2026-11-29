@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v205";
+const GAME_VERSION = "v206";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -10276,7 +10276,7 @@ W3_STAGES[5] = [
   { type: "waves", name: "모든 장의 기억", waves: [["mWolf", "mArcher", "mGuard", "mShade", "mSprite"], ["sHawk", "sLancer", "sMage", "sPriest", "sArcher"], ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], ["dSheep", "dFairy", "dNightmare", "dNightmare", "dSheep"]], par: 95, desc: "네 장의 몹 무리가 차례로 몰려와요." },
   { type: "kill", name: "왕좌의 계단", need: 30, alive: 7, pool: ["sPriest", "mGuard", "dNightmare", "rImp", "sLancer", "mArcher"], pre: 6, par: 33, limit: 38, desc: "왕좌 앞 마지막 계단. 38초 안에 30마리 처치." },
   { type: "boss", name: "세계를 그린 자, 아르케", boss: "arche", par: 600, noRevive: true,
-    desc: "최종 보스. 5막 연속 전투, 부활 금지, 쓰러지면 처음부터. 1막 초안(붓질·잉크) → 2막 규칙 다시 쓰기(액자·색칠 공부) → 3막 거울(고쳐 그리는 선을 끊기) → 4막 지우개(틈으로 피하기·지난 보스 다시 그리기·때리면 원이 넓어짐) → 5막 마지막 한 줄(원고지 탄막 60초 → 4초 안에 마지막 일격)." },
+    desc: "최종 보스. 5막 연속 전투, 부활 금지, 쓰러지면 처음부터. 1막 초안(붓질·잉크) → 2막 규칙 다시 쓰기(액자·색칠 공부) → 3막 거울(고쳐 그리는 선을 끊기) → 4막 지우개(틈으로 피하기·지난 보스 다시 그리기·때리면 원이 넓어짐) → 5막 마지막 한 줄(원고지 탄막·페이지 넘기기·붓의 소용돌이·글자 벽·잉크 폭우·회전 붓대 60초 → 4초 안에 마지막 일격)." },
 ];
 Object.assign(W3_MOB, {
   dSheep: { name: "꿈 양", color: "#f0ecff", hp: 6, dmg: 0.11, speed: 105, r: 14, ai: "mWolf", sleepy: 55 },   // 두 대 맞으면 잠듦
@@ -10330,7 +10330,7 @@ function archeTick(m, dt) {
   m.act ||= 0;
   if (TEST && archeStartAct && !m.jumped) archeJump(m, S);
   archeFx(m, dt);
-  const go = (n, text) => { S.frame = S.paint = S.eraser = S.retouch = null; S.inks = []; m.act = n; m.mode = "howl"; m.timer = 1.4; run.quake = 0.4; ring(m.x, m.y, 140, "#f0d890"); sfx("bossIn"); fx(W / 2, H / 2 - 80, text, "#f0d890", 20); };
+  const go = (n, text) => { S.frame = S.paint = S.eraser = S.retouch = S.beam5 = null; S.inks = []; m.act = n; m.mode = "howl"; m.timer = 1.4; run.quake = 0.4; ring(m.x, m.y, 140, "#f0d890"); sfx("bossIn"); fx(W / 2, H / 2 - 80, text, "#f0d890", 20); };
   if (m.act === 0 && m.hp < m.max * 0.8) { go(1, "2막 · 규칙 다시 쓰기"); S.ruleT = 0; }
   if (m.act === 1) {
     S.ruleT -= dt;
@@ -10375,10 +10375,20 @@ function archeTick(m, dt) {
     S.surv += dt; m.mode = "archeWait"; m.x += (W / 2 - m.x) * dt; m.y += (100 - m.y) * dt;
     if (m.final && !m.dead) {   // 마지막 일격 시간을 놓치면 아르케가 이름을 다시 쓰고 10초 더 버텨야 함
       S.finalT -= dt;
-      if (S.finalT <= 0) { m.final = false; m.ghost = 99; S.surv = 50; S.barT = 0.6; run.quake = 0.4; fx(W / 2, H / 2 - 80, "놓쳤어요! 아르케가 이름을 다시 써요 — 10초 더", "#ff8f8f", 16); sfx("bossIn"); }
+      if (S.finalT <= 0) { m.final = false; m.ghost = 99; S.surv = 50; S.barT = 0.6; S.climax = false; run.quake = 0.4; fx(W / 2, H / 2 - 80, "놓쳤어요! 아르케가 이름을 다시 써요 — 10초 더", "#ff8f8f", 16); sfx("bossIn"); }
     }
     if (!m.final) {
+      // 큰 패턴 (v206): 몇 초마다 하나씩, 그동안 작은 탄막은 쉼. 50초부터는 마지막 한 줄(회전 붓대 6개)
+      S.busy = Math.max(0, (S.busy || 0) - dt);
+      S.bigT = (S.bigT ?? 5) - dt;
+      if (S.bigT <= 0 && S.surv < 50) { const k = ARCHE_BIG[(S.bigN = (S.bigN || 0) + 1) % ARCHE_BIG.length]; S.busy = ARCHE_BIG_FN[k](m, S, p); S.bigT = S.busy + Math.max(2.5, 5 - S.surv / 15); }
+      if (S.surv >= 50 && !S.climax) {
+        S.climax = true; S.busy = 0; run.quake = 0.6; sfx("bossIn");
+        S.beam5 = { a: Math.random() * 6, va: 0.75, n: 6, t: 10, tele: 1.2, cd: 0 };
+        fx(W / 2, H / 2 - 80, "마지막 한 줄 — 붓대가 돌아요!", "#fff6d8", 18);
+      }
       S.barT = (S.barT ?? 1) - dt;
+      if (S.barT <= 0 && S.busy > 0) S.barT = 0.3;
       if (S.barT <= 0) {
         const k = Math.floor(S.surv / 0.9) % 5, d = m.dmg;
         S.barT = Math.max(0.55, 1 - S.surv / 120);
@@ -10392,7 +10402,7 @@ function archeTick(m, dt) {
         }
       }
       if (S.surv >= 60) {
-        m.final = true; m.ghost = 0; m.hp = 1; S.finalT = ARCHE_FINAL_WIN;
+        m.final = true; m.ghost = 0; m.hp = 1; S.finalT = ARCHE_FINAL_WIN; S.beam5 = null;
         run.awakeCd = 0; run.shots = []; w.lanes = []; w.booms = [];
         fx(W / 2, H / 2 - 80, awakeOpen() ? "지금! 검 각성으로 마지막 한 줄을 그으세요" : "지금! 마지막 일격을!", "#fff6d8", 18); sfx("fanfare");
       }
@@ -10516,6 +10526,16 @@ function archeFx(m, dt) {
       run.quake = 0.25; sfx("boom");
     }
   }
+  const b = S.beam5;
+  if (b) {   // 회전하는 붓대: 예고 뒤 돌면서 닿으면 피해
+    b.t -= dt; b.cd -= dt;
+    if (b.tele > 0) b.tele -= dt;
+    else {
+      b.a += b.va * dt;
+      if (b.cd <= 0) for (let i = 0; i < b.n; i++) { const an = b.a + i / b.n * Math.PI * 2; if (segDist(p.x, p.y, m.x, m.y, m.x + Math.cos(an) * 800, m.y + Math.sin(an) * 800) < 13 + P_R * 0.5) { b.cd = 0.6; hitBy(m, m.dmg * 0.8); fx(p.x, p.y - 34, "붓대에 맞았어요!", "#ff8f8f", 12); break; } }
+    }
+    if (b.t <= 0) S.beam5 = null;
+  }
   const e = S.eraser;
   if (e) {
     if (e.delay > 0) e.delay -= dt;
@@ -10526,6 +10546,45 @@ function archeFx(m, dt) {
     }
   }
 }
+
+// 5막 큰 패턴: 반환값은 그 패턴이 화면을 차지하는 시간(초)
+const ARCHE_BIG = ["page", "spiral", "sentence", "rain", "beams"];
+const ARCHE_BIG_FN = {
+  page(m, S, p) {   // 페이지 넘기기: 한쪽 절반이 덮이고, 곧 반대쪽 절반도 덮임
+    const left = p.x < W / 2, d = m.dmg;
+    for (const [k, t] of [[left, 1.2], [!left, 2.3]]) { const x = k ? W / 4 : W * 3 / 4; w2Lane([x, 40, x, H + 20], W / 2, t, d * 1.1, m, "ink"); }
+    w2Later(1.2, () => { run.quake = 0.35; }); w2Later(2.3, () => { run.quake = 0.35; });
+    fx(W / 2, 120, "페이지를 넘겨요!", "#fff6d8", 18); sfx("learn");
+    return 2.7;
+  },
+  spiral(m, S, p) {   // 붓의 소용돌이: 두 갈래(30초 뒤 세 갈래)로 돌며 잉크를 뿌림
+    const n = S.surv > 30 ? 3 : 2, a0 = Math.random() * 6, dir = Math.random() < 0.5 ? 1 : -1;
+    for (let j = 0; j < 36; j++) w2Later(j * 0.08, () => { if (m.dead || m.final) return; for (let k = 0; k < n; k++) w2Shot(m, a0 + dir * j * 0.21 + k / n * Math.PI * 2, 165, m.dmg * 0.5, "#2a2418"); });
+    fx(m.x, m.y + m.r + 24, "붓의 소용돌이!", "#fff6d8", 16); sfx("whirl");
+    return 3.2;
+  },
+  sentence(m, S, p) {   // 마지막 문장: 글자 벽이 좌우로 번갈아 밀려옴, 틈 한 곳
+    for (let w = 0; w < 3; w++) w2Later(w * 0.9, () => {
+      if (m.dead || m.final) return;
+      const fromL = w % 2 === 0, rows = Math.floor((H - 100) / 26), gap = 1 + Math.floor(Math.random() * (rows - 4));
+      for (let r = 0; r < rows; r++) if (r < gap || r > gap + 2) run.shots.push({ x: fromL ? -10 : W + 10, y: 90 + r * 26, vx: fromL ? 175 : -175, vy: 0, dmg: Math.round(m.dmg * 0.6), t: 3.2, ball: "#2a2418", owner: m, glyph: ARCHE_GLYPHS[(r + w) % ARCHE_GLYPHS.length] });
+      sfx("dash");
+    });
+    fx(W / 2, 120, "마지막 문장이 밀려와요 — 틈으로!", "#fff6d8", 16);
+    return 3.0;
+  },
+  rain(m, S, p) {   // 잉크 폭우: 화면 가득 떨어지고, 마지막 세 방울은 나를 따라옴
+    for (let k = 0; k < 16; k++) w2Boom(30 + Math.random() * (W - 60), 110 + Math.random() * (H - 150), 36, 1.0 + Math.random() * 0.8, m.dmg * 0.7, "42,36,24", m);
+    for (let k = 0; k < 3; k++) w2Later(0.6 + k * 0.55, () => { if (!m.dead && !m.final) w2Boom(run.p.x, run.p.y, 44, 0.75, m.dmg * 0.8, "42,36,24", m); });
+    fx(W / 2, 120, "잉크 폭우!", "#fff6d8", 16); sfx("thunder");
+    return 2.8;
+  },
+  beams(m, S, p) {   // 붓대 회전: 네 갈래가 예고 뒤 돌아감
+    S.beam5 = { a: Math.atan2(p.y - m.y, p.x - m.x) + Math.PI / 4, va: (Math.random() < 0.5 ? 1 : -1) * 0.9, n: 4, t: 4.2, tele: 1.0, cd: 0 };
+    fx(m.x, m.y + m.r + 24, "붓대가 돌아요!", "#fff6d8", 16); sfx("bossIn");
+    return 4.4;
+  },
+};
 Object.assign(W2_START, {
   aStroke(m, p, w, toP, E) {   // 붓질: 연한 밑그림 뒤 진하게 덧칠, 두세 획이 엇갈림
     m.mode = "howl"; m.timer = 0.9;
@@ -10665,6 +10724,17 @@ function drawArcheFx(a, t) {
       ctx.fillStyle = "#f4c7c3"; ctx.strokeStyle = "#b0706a"; ctx.lineWidth = 2;   // 지우개
       const band = (a0, a1) => { if (e.horiz) { ctx.fillRect(e.pos - e.w / 2, a0, e.w, a1 - a0); ctx.strokeRect(e.pos - e.w / 2, a0, e.w, a1 - a0); } else { ctx.fillRect(a0, e.pos - e.w / 2, a1 - a0, e.w); ctx.strokeRect(a0, e.pos - e.w / 2, a1 - a0, e.w); } };
       band(e.horiz ? 60 : 0, e.gap - e.gw / 2); band(e.gap + e.gw / 2, e.horiz ? H : W);
+    }
+    ctx.restore();
+  }
+  const b = S.beam5;
+  if (b) {
+    ctx.save(); ctx.lineCap = "round";
+    for (let i = 0; i < b.n; i++) {
+      const an = b.a + i / b.n * Math.PI * 2, x2 = a.x + Math.cos(an) * 800, y2 = a.y + Math.sin(an) * 800;
+      if (b.tele > 0) { ctx.strokeStyle = `rgba(42,36,24,${0.25 + 0.3 * (1 - b.tele)})`; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); }
+      else { ctx.setLineDash([]); ctx.strokeStyle = "rgba(30,24,14,.92)"; ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(x2, y2); ctx.stroke(); ctx.strokeStyle = "rgba(240,216,144,.85)"; ctx.lineWidth = 4; }
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(x2, y2); ctx.stroke();
     }
     ctx.restore();
   }
