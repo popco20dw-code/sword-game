@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v187";
+const GAME_VERSION = "v188";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1321,7 +1321,7 @@ const ARMOR_FX = {
   resist: lv => 25 + 2 * lv,                    // 투구: 불·얼음·번개 저항(%) = 효과 감소
   burn: lv => 0.3 + 0.03 * lv,                  // 화염 갑옷: 때린 적 화상, 초당 공격력 배율 (3초)
   chill: lv => 30 + 1.5 * lv,                   // 얼음 갑옷: 때린 적 이동·공격 속도 감소(%) (2.5초, 보스 절반)
-  chain: lv => 1 + 0.05 * lv,                   // 뇌전 갑옷: 연쇄 번개 피해 배율
+  chain: lv => 0.5 + 0.025 * lv,                // 뇌전 갑옷: 연쇄 번개 피해 배율 (v188: 절반)
   chainN: lv => 3 + Math.floor(lv / 5),         //            튀는 횟수
   trail: lv => 0.4 + 0.04 * lv,                 // 화염 신발: 불길 초당 공격력 배율
   patch: lv => 35 + 1.5 * lv,                   // 얼음 신발: 얼음 장판 이동 속도 감소(%)
@@ -4375,6 +4375,8 @@ const CHAR_TIER = {
   legend: { name: "전설", color: "#ffd24a", need: 0,  dupSoul: 1000, shardSoul: 0,  upBase: 300 },
 };
 const cl = key => { const lv = state.charLv?.[key] || 1; return syncCap ? Math.min(lv, syncCap.char) : lv; };   // 캐릭터 레벨 (월드 3은 상한)
+// v188: 폭풍술사 낙뢰 배율 ×3 → ×2.5, 간격 2배
+const STORM_MULT = lv => 2.5 + 0.25 * (lv - 1), STORM_CD = lv => 2 * (4 - 0.1 * (lv - 1));
 const CHARS = [
   { key: "adventurer", name: "모험가", tier: "base", color: "#efe6d8",
     desc: lv => `특별한 능력은 없지만 처음부터 함께하는 기본 캐릭터. 레벨마다 공격력 +${lv - 1}%.` },
@@ -4393,7 +4395,7 @@ const CHARS = [
   { key: "berserker", name: "광전사", tier: "epic", color: "#d0583a",
     desc: lv => `잃은 체력만큼 강해짐: 체력이 0에 가까울수록 공격력 최대 +${80 + 4 * (lv - 1)}%.` },
   { key: "stormcaller", name: "폭풍술사", tier: "epic", color: "#5aa0e8",
-    desc: lv => `${fmt(4 - 0.1 * (lv - 1))}초마다 가까운 적(사거리 320) 자리에 낙뢰, 반경 60에 공격력 ×${fmt(3 + 0.25 * (lv - 1))} (보스 ${BOSS_AOE * 100}%).` },
+    desc: lv => `${fmt(STORM_CD(lv))}초마다 가까운 적(사거리 320) 자리에 낙뢰, 반경 60에 공격력 ×${fmt(STORM_MULT(lv))} (보스 ${BOSS_AOE * 100}%).` },
   { key: "alchemist", name: "연금술사", tier: "epic", color: "#d4a84a",
     desc: lv => `몹 골드 +${20 + 2 * (lv - 1)}%. 보스를 잡으면 ${40 + 3 * (lv - 1)}% 확률로 보스 재료 1개 더.` },
   { key: "demon", name: "악마", tier: "epic", color: "#8a3aa3",
@@ -5359,10 +5361,10 @@ function ultUpdate(dt) {
   if (isChar("stormcaller")) {
     const lv = cl("stormcaller");
     r.stormT = (r.stormT || 0) + dt;
-    if (r.stormT >= 4 - 0.1 * (lv - 1)) {
+    if (r.stormT >= STORM_CD(lv)) {
       const tg = r.mobs.filter(m => !m.dead && Math.hypot(m.x - p.x, m.y - p.y) < 320)
         .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-      if (tg) { r.stormT = 0; r.bolts.push({ x: tg.x, y: tg.y, r: 60, mult: 3 + 0.25 * (lv - 1), t: 0.25 }); }
+      if (tg) { r.stormT = 0; r.bolts.push({ x: tg.x, y: tg.y, r: 60, mult: STORM_MULT(lv), t: 0.25 }); }
     }
   }
   if (r.ult > 0) r.ult = Math.max(0, r.ult - dt);
