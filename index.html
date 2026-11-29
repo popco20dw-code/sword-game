@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v191";
+const GAME_VERSION = "v192";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -9882,9 +9882,9 @@ const w3ChOpen = ch => TEST || ch === 1 || (ch <= W3_OPEN_CH && w3Best(ch - 1, 1
 const MARKS = [
   [["atk", 4], ["hp", 5], ["move", 4], ["cdr", 3]],
   [["crit", 3], ["red", 3], ["boss", 5], ["regen", 0.5]],
-  [["atk", 6], ["hp", 8], ["dodge", 3], ["charmRes", 25]],
+  [["atk", 6], ["hp", 8], ["dodge", 3], ["charmRes", 10]],
   [["atk", 8], ["red", 5], ["cdr", 6], ["critDmg", 20]],
-  [["atk", 12], ["hp", 15], ["boss", 12], ["charmRes", 30]],
+  [["atk", 12], ["hp", 15], ["boss", 12], ["charmRes", 10]],
 ];
 const MARK_COST = [1, 2, 3, 4, 6];
 const markPts = () => W3_CH.reduce((a, c) => a + w3ChStars(c.n), 0);
@@ -10288,8 +10288,7 @@ for (const [k, b] of Object.entries(W3_MOB)) if (b.ai && !W2AI[k]) W2AI[k] = (..
 function addDrowsy(n) {
   const p = run.p;
   if (p.sleepT > 0) return;
-  const res = 1 - Math.min(0.8, (run.mark?.charmRes || 0) / 100);
-  p.drowsy = Math.min(100, (p.drowsy || 0) + n * res * ccMul());
+  p.drowsy = Math.min(100, (p.drowsy || 0) + n * ccMul());   // 각인(매혹·수면 시간)은 쌓이는 양이 아니라 잠든 시간만 줄임
   if (p.drowsy >= 100) sleepPlayer(2.5);
 }
 function sleepPlayer(sec) {
