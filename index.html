@@ -1054,7 +1054,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v189";
+const GAME_VERSION = "v190";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -9873,7 +9873,7 @@ const W3_NORMAL_HP = 1.5, W3_NORMAL_DMG = 1.45;
 const killLimit = d => d.limit || d.par + 15;   // 섬멸 제한 시간 (★★★ 기준 + 15초)
 const W3_WAVE_MUL = 2;   // 연전: 적어 둔 일반 몹을 두 배로
 const W3_MIDBOSS = new Set(["mirrorKnight", "skyGolem", "roseKnight", "dreamRam"]), W3_MIDBOSS_DMG = 4;
-const W3_BOSS_DMG = { skyCaptain: 4.5, lilith: 2.4, roseKnight: 1.4 };   // 장별 보스 공격력 (3장은 탄 패턴이 많아 낮게)   // 최종 보스가 중간 보스보다 약하지 않게 (v184)
+const W3_BOSS_DMG = { skyCaptain: 4.5, lilith: 4.5 };   // 최종 보스 공격력 (장미 기사는 중간 보스 4배 그대로)   // 최종 보스가 중간 보스보다 약하지 않게 (v184)
 let w3Ch = 1, w3MarkOpen = false;
 const W3_OPEN_CH = 3;   // 월드 3: 3장까지 공개 (v189)
 const w3ChOpen = ch => TEST || ch === 1 || (ch <= W3_OPEN_CH && w3Best(ch - 1, 10) > 0);
