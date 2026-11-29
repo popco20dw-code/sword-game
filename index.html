@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v202";
+const GAME_VERSION = "v203";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -10392,14 +10392,32 @@ function archeTick(m, dt) {
   return false;
 }
 // 거울 분신: 내 장착 스킬을 흉내 냄
+const CLONE_SLASH_R = 74, CLONE_SLASH_ARC = 0.95;   // 그려진 나의 기본 베기: 사거리·반각
 W2AI.aClone = function (m, ax, ay, d, slow, dt) {
   const p = run.p;
-  if (d > 34) { m.x += ax / d * m.speed * slow * dt; m.y += ay / d * m.speed * slow * dt; }
-  m.face = Math.atan2(ay, ax);
+  // 베는 중에는 멈춤. 아니면 베기 거리까지 다가가며 옆으로 살짝 돌아 들어옴
+  if (!(m.slashT > 0)) {
+    m.strafe ??= Math.random() < 0.5 ? 1 : -1;
+    const want = d > 52 ? 1 : 0, sx = -ay / d * m.strafe * 0.45, sy = ax / d * m.strafe * 0.45;
+    m.x = clamp(m.x + (ax / d * want + sx) * m.speed * slow * dt, 20, W - 20);
+    m.y = clamp(m.y + (ay / d * want + sy) * m.speed * slow * dt, 70, H - 20);
+    m.face = Math.atan2(ay, ax);
+  }
+  if (m.swipe > 0) m.swipe -= dt;
+  // 기본 베기: 0.35초 예고(부채꼴) 뒤 휘두름
+  m.swingCd = (m.swingCd ?? 1) - dt;
+  if (m.slashT > 0) {
+    m.slashT -= dt;
+    if (m.slashT <= 0) {
+      m.swipe = 0.18; sfx("hit");
+      let da = Math.atan2(p.y - m.y, p.x - m.x) - m.slashA; da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (Math.hypot(p.x - m.x, p.y - m.y) < CLONE_SLASH_R + P_R * 0.6 && Math.abs(da) < CLONE_SLASH_ARC) hitBy(m, m.dmg * 0.6);
+    }
+  } else if (m.swingCd <= 0 && d < CLONE_SLASH_R + 10) { m.swingCd = 0.85; m.slashT = 0.35; m.slashA = Math.atan2(ay, ax); m.face = m.slashA; if (Math.random() < 0.3) m.strafe *= -1; }
   m.cd -= dt;
   if (m.cd > 0) return;
   m.cd = 2.4;
-  const acts = activeEquip().filter(k => k && SK[k]?.active), k = acts[Math.floor(Math.random() * acts.length)] || "bomb";
+  const acts = activeEquip().filter(k => k && SK[k]?.active), k = acts[Math.floor(Math.random() * acts.length)] || ["dash", "whirl", "thunder", "bomb"][Math.floor(Math.random() * 4)];   // 액티브 스킬이 없으면 기본 기술을 흉내 냄
   fx(m.x, m.y - 24, `따라 하기: ${SK[k]?.name || "폭탄"}`, "#f0d890", 12);
   if (k === "whirl") { ring(m.x, m.y, 90, "#efe6d8"); if (Math.hypot(p.x - m.x, p.y - m.y) < 90 + P_R) hitBy(m, m.dmg * 1.2); }
   else if (k === "dash") { const a = Math.atan2(p.y - m.y, p.x - m.x); m.x = clamp(m.x + Math.cos(a) * 140, 20, W - 20); m.y = clamp(m.y + Math.sin(a) * 140, 60, H - 20); if (Math.hypot(p.x - m.x, p.y - m.y) < 40) hitBy(m, m.dmg); }
@@ -10675,7 +10693,17 @@ Object.assign(DRAW, {
     // 펜
     ctx.save(); ctx.translate(r * 1.1, r * 0.3); ctx.rotate(-0.6 + Math.sin(t * 3) * 0.3); ctx.fillStyle = "#2a2418"; ctx.fillRect(-3, -r * 0.9, 6, r * 1.1); poly([[-3, r * 0.2], [3, r * 0.2], [0, r * 0.45]], "#f0d890"); ctx.restore();
     ctx.restore(); },
-  aClone: (m, t) => { ctx.save(); ctx.globalAlpha = 0.85; drawCharacter(ctx, m.charKey || "adventurer", 0, 0, P_R, m.face, t, m.flash > 0); ctx.restore();
+  aClone: (m, t) => {
+    if (m.slashT > 0) {   // 베기 예고
+      const k = 1 - m.slashT / 0.35;
+      ctx.fillStyle = `rgba(42,36,24,${0.1 + 0.25 * k})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, CLONE_SLASH_R, m.slashA - CLONE_SLASH_ARC, m.slashA + CLONE_SLASH_ARC); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(42,36,24,.7)"; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    if (m.swipe > 0) {   // 휘두른 궤적
+      ctx.save(); ctx.strokeStyle = `rgba(240,216,144,${m.swipe / 0.18})`; ctx.lineWidth = 6; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(0, 0, CLONE_SLASH_R * 0.8, m.slashA - CLONE_SLASH_ARC, m.slashA + CLONE_SLASH_ARC); ctx.stroke(); ctx.restore();
+    }
+    ctx.save(); ctx.globalAlpha = 0.85; drawCharacter(ctx, m.charKey || "adventurer", 0, 0, P_R, m.face, t, m.flash > 0); ctx.restore();
     ctx.strokeStyle = "rgba(42,36,24,.8)"; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, m.r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); },
 });
 for (const k of ["dFairy", "dreamRam", "nirvana", "arche", "aClone"]) UPRIGHT.add(k);
