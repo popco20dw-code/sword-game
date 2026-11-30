@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v225";
+const GAME_VERSION = "v226";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -8272,6 +8272,7 @@ function drawKraken(m, t) {
 // ── 월드 2 보스 행동 ── 체력 50% 아래에서 분노: 기술이 강해지고 더 자주 씀. 같은 기술은 연달아 쓰지 않음
 // 크라켄 근접 밀쳐내기: 몸에서 이 거리 안으로 들어오면 발동, 폭발 반경
 const KRAKEN_REPEL_NEAR = 95, KRAKEN_REPEL_R = 170, KRAKEN_REPEL_CD = 9;   // 재사용 9초 (v112: 3.5 → 9)
+const AURA_WARN = 0.9;   // 버섯왕 독 안개 예고 (v226: 예고 없이 바로 퍼지던 것)
 const W2_BOSS = new Set(["sandWorm", "crystalQueen", "kraken", "mushKing", "griffon", "timeKnight", "shadowTwin", "colossus", "devourer"]);
 // 별을 삼킨 자: 체력에 따라 3단계, 단계마다 앞의 보스들 기술을 섞어 씀
 const DEVOURER_PHASES = [
@@ -8715,9 +8716,9 @@ const W2_START = {
   bounce(m, p, w, toP, E) {
     m.mode = "hop"; m.hops = E ? 4 : 3; m.hopWait = 0; m.hop = { x: p.x, y: p.y, fx: m.x, fy: m.y }; m.timer = m.hopMax = E ? 0.85 : 1.0; m.ghost = 99;
   },
-  toxicAura(m, p, w, toP, E) {
+  toxicAura(m, p, w, toP, E) {   // 독 안개: AURA_WARN초 동안 범위가 보이고 그 뒤 4.5초 중독 지대
     m.mode = "howl"; m.timer = 0.4;
-    w.aura = { owner: m, r: E ? 150 : 125, t: 4.5, dps: m.dmg * 0.35 };
+    w.aura = { owner: m, r: E ? 150 : 125, t: 4.5 + AURA_WARN, warn: AURA_WARN, dps: m.dmg * 0.35 };   // v226: 예고 뒤에 독이 퍼짐
     m.speed = m.baseSpeed * 1.45;
     fx(m.x, m.y - m.r - 20, "독 안개! 멀어져라", "#9be05a", 15);
   },
@@ -11020,7 +11021,8 @@ function w2Update(dt) {
   if (w.aura) {
     const a = w.aura, m = a.owner;
     a.t -= dt;
-    if (!m.dead && Math.hypot(p.x - m.x, p.y - m.y) < a.r) poisonPlayer(1.2, a.dps);
+    if (a.warn > 0) a.warn -= dt;
+    else if (!m.dead && Math.hypot(p.x - m.x, p.y - m.y) < a.r) poisonPlayer(1.2, a.dps);
     if (a.t <= 0 || m.dead) { m.speed = m.baseSpeed; w.aura = null; }
   }
   // 하늘 정원 돌풍
@@ -11261,7 +11263,11 @@ function drawW2Under(r, t) {
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x + ox, c.y + oy, c.r * 0.75, 0, Math.PI * 2); ctx.fill();
     }
   }
-  if (w.aura && !w.aura.owner.dead) {
+  if (w.aura && !w.aura.owner.dead && w.aura.warn > 0) {   // 독 안개 예고: 범위 테두리(빨강)와 차오르는 원
+    const m = w.aura.owner, k = 1 - w.aura.warn / AURA_WARN;
+    ctx.fillStyle = `rgba(155,224,90,${0.06 + 0.16 * k})`; ctx.beginPath(); ctx.arc(m.x, m.y, m.r + (w.aura.r - m.r) * k, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,95,86,.85)"; ctx.setLineDash([8, 6]); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(m.x, m.y, w.aura.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  } else if (w.aura && !w.aura.owner.dead) {
     const m = w.aura.owner, g = ctx.createRadialGradient(m.x, m.y, m.r, m.x, m.y, w.aura.r);
     g.addColorStop(0, "rgba(155,224,90,.35)"); g.addColorStop(1, "rgba(155,224,90,.06)");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(m.x, m.y, w.aura.r, 0, Math.PI * 2); ctx.fill();
