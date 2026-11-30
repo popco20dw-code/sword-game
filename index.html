@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v227";
+const GAME_VERSION = "v228";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -9130,17 +9130,17 @@ const W3_TYPES = {
 const W3_STAGES = {
   1: [
     { type: "kill", name: "은빛 오솔길", need: 14, alive: 5, pool: ["mSprite", "mSprite", "mWolf"], pre: 4, par: 13, limit: 18,
-      desc: "거울 정령: 내 움직임을 반대로 따라함" },
+      desc: "" },
     { type: "survive", name: "깨진 거울 연못", dur: 45, alive: 7, pool: ["mSprite", "mWolf", "mArcher"], par: 45,
       desc: "" },
     { type: "defend", name: "수정 등불 지키기", dur: 45, alive: 6, pool: ["mSprite", "mWolf", "mSprite"], par: 45,
-      desc: "정령은 등불을 노림" },
+      desc: "" },
     { type: "escape", name: "거울 미로 탈출", pool: ["mShade", "mSprite", "mWolf"], pre: 7, par: 41, limit: 45, maze: true,
-      desc: "표식 5개(각 5초) → 위쪽 출구 · 가운데 거울문 2.5초마다 개폐" },
+      desc: "" },
     { type: "boss", name: "거울 기사", boss: "mirrorKnight", par: 60,
-      desc: "반사 중 공격 금지" },
+      desc: "" },
     { type: "elite", name: "수정 수문장", elites: ["mGuard", "mGuard"], pool: ["mArcher", "mSprite"], alive: 3, par: 60,
-      desc: "방패 정면 공격 무효 → 뒤를 노려라" },
+      desc: "" },
     { type: "hunt", name: "거울 요정 쫓기", limit: 30, fairyHp: 1.5, pool: ["mWolf", "mArcher"], alive: 3, par: 25,
       desc: "" },
     { type: "waves", name: "세 겹의 거울", waves: [["mSprite", "mSprite", "mWolf", "mWolf"], ["mArcher", "mArcher", "mGuard", "mSprite", "mSprite"], ["mShade", "mShade", "mWolf", "mGuard", "mArcher", "mArcher"]], par: 70,
@@ -9148,7 +9148,7 @@ const W3_STAGES = {
     { type: "kill", name: "그림자 덤불", need: 22, alive: 6, pool: ["mShade", "mGuard", "mArcher", "mWolf", "mSprite"], pre: 6, par: 27, limit: 32,
       desc: "" },
     { type: "boss", name: "거울 여왕", boss: "mirrorQueen", par: 110,
-      desc: "반사 중 공격 금지" },
+      desc: "" },
   ],
 };
 const W3_MOB = {   // hp: 장 상한 검 공격력의 배수, dmg: 기준 체력의 비율
@@ -9849,28 +9849,28 @@ W3_CH.push(
   { n: 3, name: "붉은 달의 정원", bg: "#2a1018", theme: "rose", cap: { sword: 140, armor: 14, char: 8 }, mat: "rose", color: "#ff8fb8", dmgMul: 1.5 },   // v185: 2장과 비슷한 비율로
 );
 W3_STAGES[2] = [
-  { type: "kill", name: "구름 다리", need: 16, alive: 5, pool: ["sHawk", "sArcher", "sLancer"], pre: 4, par: 15, limit: 20, desc: "금 간 발판은 곧 붕괴" },
-  { type: "escape", name: "무너지는 회랑", pool: ["sHawk", "sLancer"], pre: 7, par: 41, limit: 45, maze: true, desc: "표식 5개(각 5초) → 오른쪽 위 출구 · 무너진 발판에 빠지면 추락" },
-  { type: "waves", name: "바람의 탑", waves: [["sHawk", "sHawk", "sArcher", "sLancer"], ["sMage", "sMage", "sLancer", "sArcher", "sHawk"], ["sPriest", "sLancer", "sLancer", "sMage", "sArcher", "sHawk"]], par: 70, desc: "사제 우선 처치" },
+  { type: "kill", name: "구름 다리", need: 16, alive: 5, pool: ["sHawk", "sArcher", "sLancer"], pre: 4, par: 15, limit: 20, desc: "" },
+  { type: "escape", name: "무너지는 회랑", pool: ["sHawk", "sLancer"], pre: 7, par: 41, limit: 45, maze: true, desc: "" },
+  { type: "waves", name: "바람의 탑", waves: [["sHawk", "sHawk", "sArcher", "sLancer"], ["sMage", "sMage", "sLancer", "sArcher", "sHawk"], ["sPriest", "sLancer", "sLancer", "sMage", "sArcher", "sHawk"]], par: 70, desc: "" },
   { type: "defend", name: "깃발 지키기", dur: 50, alive: 5, pool: ["sHawk", "sLancer", "sMage"], par: 50, desc: "" },
   { type: "boss", name: "천공 수호병", boss: "skyGolem", par: 70, desc: "추락 시 즉사" },
   { type: "hunt", name: "구름 요정 쫓기", limit: 30, fairyHp: 1.6, pool: ["sHawk", "sArcher"], alive: 3, par: 25, desc: "" },
-  { type: "elite", name: "근위대", elites: ["sLancer", "sLancer"], eliteHp: 4, eliteDmg: 0.5, pool: ["sPriest", "sArcher"], alive: 3, par: 60, desc: "사제 우선 처치" },
+  { type: "elite", name: "근위대", elites: ["sLancer", "sLancer"], eliteHp: 4, eliteDmg: 0.5, pool: ["sPriest", "sArcher"], alive: 3, par: 60, desc: "" },
   { type: "survive", name: "폭풍의 옥상", dur: 55, alive: 8, pool: ["sHawk", "sMage", "sArcher", "sLancer"], par: 55, desc: "" },
   { type: "kill", name: "하늘 사제단", need: 24, alive: 6, pool: ["sPriest", "sLancer", "sMage", "sArcher", "sHawk"], pre: 6, par: 25, limit: 30, desc: "" },
-  { type: "boss", name: "천공의 기사단장", boss: "skyCaptain", par: 95, desc: "추락 시 즉사 · 도약 착지 자리 1초 뒤 붕괴" },
+  { type: "boss", name: "천공의 기사단장", boss: "skyCaptain", par: 95, desc: "추락 시 즉사" },
 ];
 W3_STAGES[3] = [
-  { type: "kill", name: "장미 울타리", need: 18, alive: 5, pool: ["rButterfly", "rMaid", "rVine"], pre: 4, par: 18, limit: 23, desc: "매혹 나비: 닿으면 끌려감 · 덩굴: 처치 시 분열" },
-  { type: "survive", name: "나비 떼", dur: 50, alive: 8, pool: ["rButterfly", "rButterfly", "rMaid"], par: 50, desc: "매혹: 화면 연타로 해제" },
+  { type: "kill", name: "장미 울타리", need: 18, alive: 5, pool: ["rButterfly", "rMaid", "rVine"], pre: 4, par: 18, limit: 23, desc: "" },
+  { type: "survive", name: "나비 떼", dur: 50, alive: 8, pool: ["rButterfly", "rButterfly", "rMaid"], par: 50, desc: "" },
   { type: "defend", name: "달빛 분수 지키기", dur: 50, alive: 6, pool: ["rVine", "rMaid", "rButterfly"], par: 50, desc: "" },
-  { type: "hunt", name: "장미 도둑", limit: 30, fairyHp: 1.7, pool: ["rMaid", "rImp"], alive: 3, par: 25, desc: "도깨비불: 도망치며 회복" },
-  { type: "boss", name: "장미 기사", boss: "roseKnight", par: 75, desc: "하트 탄: 매혹" },
+  { type: "hunt", name: "장미 도둑", limit: 30, fairyHp: 1.7, pool: ["rMaid", "rImp"], alive: 3, par: 25, desc: "" },
+  { type: "boss", name: "장미 기사", boss: "roseKnight", par: 75, desc: "" },
   { type: "waves", name: "가시 미로", waves: [["rVine", "rVine", "rMaid", "rButterfly"], ["rGolem", "rImp", "rImp", "rButterfly", "rButterfly"], ["rGolem", "rVine", "rVine", "rMaid", "rMaid", "rImp"]], par: 75, desc: "" },
-  { type: "escape", name: "붉은 정원 탈출", pool: ["rVine", "rButterfly"], pre: 7, par: 38, limit: 42, maze: true, desc: "표식 5개 → 한가운데 출구" },
-  { type: "elite", name: "정원지기", elites: ["rGolem", "rGolem"], pool: ["rImp", "rButterfly"], alive: 3, par: 65, desc: "방패 정면 공격 무효 → 뒤를 노려라" },
+  { type: "escape", name: "붉은 정원 탈출", pool: ["rVine", "rButterfly"], pre: 7, par: 38, limit: 42, maze: true, desc: "" },
+  { type: "elite", name: "정원지기", elites: ["rGolem", "rGolem"], pool: ["rImp", "rButterfly"], alive: 3, par: 65, desc: "" },
   { type: "kill", name: "달의 연회", need: 26, alive: 7, pool: ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], pre: 6, par: 28, limit: 33, desc: "" },
-  { type: "boss", name: "서큐버스 릴리스", boss: "lilith", par: 110, desc: "붉은 달(분노): 기둥 뒤에 숨어라" },
+  { type: "boss", name: "서큐버스 릴리스", boss: "lilith", par: 110, desc: "" },
 ];
 Object.assign(W3_MOB, {
   sHawk: { name: "천공 매", color: "#e8f0ff", hp: 5, dmg: 0.13, speed: 120, r: 12, ai: "mWolf" },
@@ -10273,29 +10273,29 @@ W3_CH.push(
   { n: 5, name: "끝의 왕좌", bg: "#e8e0cc", theme: "void", cap: { sword: 150, armor: 20, char: 10 }, mat: "ink", color: "#f0d890", dmgMul: 1.5 },   // v196: 앞 장과 비슷한 비율로
 );
 W3_STAGES[4] = [
-  { type: "kill", name: "졸린 회랑", need: 18, alive: 5, pool: ["dSheep", "dFairy", "dSheep"], pre: 4, par: 22, limit: 27, desc: "피격 시 졸음 누적 → 가득 차면 수면 · 움직이면 졸음 감소" },
+  { type: "kill", name: "졸린 회랑", need: 18, alive: 5, pool: ["dSheep", "dFairy", "dSheep"], pre: 4, par: 22, limit: 27, desc: "졸음 게이지가 가득 차면 수면" },
   { type: "survive", name: "양 떼의 밤", dur: 50, alive: 8, pool: ["dSheep", "dSheep", "dFairy"], par: 50, desc: "" },
-  { type: "hunt", name: "꿈꾸는 요정", limit: 30, fairyHp: 1.8, pool: ["dSheep", "dNightmare"], alive: 3, par: 25, desc: "악몽: 수면 중인 대상을 노림" },
+  { type: "hunt", name: "꿈꾸는 요정", limit: 30, fairyHp: 1.8, pool: ["dSheep", "dNightmare"], alive: 3, par: 25, desc: "" },
   { type: "defend", name: "꿈의 등불", dur: 50, alive: 6, pool: ["dSheep", "dNightmare", "dFairy"], par: 50, desc: "" },
   { type: "boss", name: "꿈 수호 양", boss: "dreamRam", par: 75, desc: "" },
-  { type: "escape", name: "꿈속 미로", pool: ["dNightmare", "dSheep"], pre: 7, par: 41, limit: 45, maze: true, desc: "표식 5개 → 출구 · 거울문 두 쌍" },
-  { type: "elite", name: "악몽 사냥꾼", elites: ["dNightmare", "dNightmare"], eliteHp: 4, eliteDmg: 0.6, pool: ["dFairy", "dSheep"], alive: 3, par: 65, desc: "악몽: 수면 중 대상에게 피해 2배" },
+  { type: "escape", name: "꿈속 미로", pool: ["dNightmare", "dSheep"], pre: 7, par: 41, limit: 45, maze: true, desc: "" },
+  { type: "elite", name: "악몽 사냥꾼", elites: ["dNightmare", "dNightmare"], eliteHp: 4, eliteDmg: 0.6, pool: ["dFairy", "dSheep"], alive: 3, par: 65, desc: "" },
   { type: "waves", name: "세 번의 꿈", waves: [["dSheep", "dSheep", "dFairy", "dFairy"], ["dNightmare", "dFairy", "dFairy", "dSheep", "dSheep"], ["dNightmare", "dNightmare", "dSheep", "dSheep", "dFairy", "dFairy"], ["dNightmare", "dNightmare", "dNightmare", "dSheep", "dSheep", "dSheep"]], par: 75, desc: "" },
   { type: "kill", name: "깊은 잠의 홀", need: 26, alive: 7, pool: ["dSheep", "dFairy", "dNightmare", "dNightmare"], pre: 6, par: 28, limit: 33, desc: "" },
-  { type: "boss", name: "꿈의 여신 니르바", boss: "nirvana", par: 110, desc: "자장가: 틈으로 회피 · 깊은 잠(분노): 4초 안에 등불 3개 끄기" },
+  { type: "boss", name: "꿈의 여신 니르바", boss: "nirvana", par: 110, desc: "" },
 ];
 W3_STAGES[5] = [
   { type: "kill", name: "지워진 길", need: 22, alive: 6, pool: ["mWolf", "sLancer", "rButterfly", "dSheep"], pre: 5, par: 23, limit: 28, desc: "" },
   { type: "survive", name: "스케치의 폭풍", dur: 55, alive: 8, pool: ["mArcher", "sMage", "rImp", "dFairy", "mWolf", "rMaid", "dSheep"], par: 55, desc: "" },
   { type: "defend", name: "마지막 등불", dur: 55, alive: 7, pool: ["mShade", "rVine", "dNightmare", "sHawk"], par: 55, desc: "" },
-  { type: "escape", name: "무너지는 원고", pool: ["mWolf", "mShade", "dNightmare"], pre: 7, holes: true, par: 41, limit: 45, maze: true, desc: "표식 5개 → 왼쪽 위 출구 · 무너지는 바닥 · 거울문 두 쌍" },
-  { type: "waves", name: "기억의 연전", waves: [["mirrorKnight"], ["skyGolem"], ["roseKnight"], ["dreamRam"]], par: 150, desc: "1~4장 중간 보스 4연전" },
-  { type: "elite", name: "그려진 근위대", elites: ["mGuard", "rGolem", "sLancer"], pool: ["sPriest", "dFairy"], alive: 3, par: 75, desc: "사제 우선 처치" },
+  { type: "escape", name: "무너지는 원고", pool: ["mWolf", "mShade", "dNightmare"], pre: 7, holes: true, par: 41, limit: 45, maze: true, desc: "" },
+  { type: "waves", name: "기억의 연전", waves: [["mirrorKnight"], ["skyGolem"], ["roseKnight"], ["dreamRam"]], par: 150, desc: "" },
+  { type: "elite", name: "그려진 근위대", elites: ["mGuard", "rGolem", "sLancer"], pool: ["sPriest", "dFairy"], alive: 3, par: 75, desc: "" },
   { type: "hunt", name: "도망치는 붓", limit: 30, fairyHp: 1.9, pool: ["mWolf", "dSheep", "rMaid"], alive: 3, par: 25, desc: "" },
-  { type: "waves", name: "모든 장의 기억", waves: [["mWolf", "mArcher", "mGuard", "mShade", "mSprite"], ["sHawk", "sLancer", "sMage", "sPriest", "sArcher"], ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], ["dSheep", "dFairy", "dNightmare", "dNightmare", "dSheep"]], par: 95, desc: "1~4장 몹 무리 4연속" },
+  { type: "waves", name: "모든 장의 기억", waves: [["mWolf", "mArcher", "mGuard", "mShade", "mSprite"], ["sHawk", "sLancer", "sMage", "sPriest", "sArcher"], ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], ["dSheep", "dFairy", "dNightmare", "dNightmare", "dSheep"]], par: 95, desc: "" },
   { type: "kill", name: "왕좌의 계단", need: 30, alive: 7, pool: ["sPriest", "mGuard", "dNightmare", "rImp", "sLancer", "mArcher"], pre: 6, par: 33, limit: 38, desc: "" },
   { type: "boss", name: "세계를 그린 자, 아르케", boss: "arche", par: 600, noRevive: true,
-    desc: "5막 연속 · 쓰러지면 처음부터 · 1막 초안 → 2막 규칙 → 3막 거울(금빛 선 끊기) → 4막 지우개(초록 틈 · 때리면 원 확장) → 5막 마지막 한 줄(60초 버티기 → 4초 안에 마지막 일격)" },
+    desc: "5막 연속 · 쓰러지면 처음부터" },
 ];
 Object.assign(W3_MOB, {
   dSheep: { name: "꿈 양", color: "#f0ecff", hp: 6, dmg: 0.11, speed: 105, r: 14, ai: "mWolf", sleepy: 55 },   // 두 대 맞으면 잠듦
