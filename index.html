@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v224";
+const GAME_VERSION = "v225";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -6560,7 +6560,7 @@ const BOSS_TOUCH_DMG = 0.5, BOSS_TOUCH_R = 0.75;   // 보스 몸에 부딪혔을
 const REAP_R = 115, REAP_ARC = 1.3, REAP_DRAIN_BREAK = 0.05, BIND_TIME = 0.5;
 const BLINK_TIME = 0.6;            // 사신이 사라졌다 나타나기까지 (나타날 자리가 하늘색으로 보임)
 const REAP_DRAIN_HEAL = 0.005;     // 영혼 흡수: 0.5초마다 최대 체력의 0.5% 회복
-const STORM_COUNT = 5, STORM_GAP = 0.4;   // 번개 드래곤 낙뢰: 0.4초마다 그 순간 플레이어가 있던 자리에   // 사신: 낫 범위, 흡수를 끊는 데 필요한 피해(최대 체력의 5%)
+const STORM_COUNT = 5, STORM_GAP = 0.4, STORM_DELAY = 0.75;   // 번개 드래곤 낙뢰: 0.4초마다 그 순간 플레이어가 있던 자리에, 0.75초 뒤 (v225: 0.5초 → 0.75초)   // 사신: 낫 범위, 흡수를 끊는 데 필요한 피해(최대 체력의 5%)
 const CLAW_R = 95, CLAW_ARC = 1.0;                              // 번개 드래곤 앞발
 const BOLT_LEN = 250, BOLT_ARC = 0.24;                          // 번개 브레스: 빠르지만 좁다
 const THUNDER_R = 60, THUNDER_DELAY = 0.5;                      // 번개 드래곤 낙뢰: 범위가 보이고 0.5초 뒤
@@ -7057,7 +7057,7 @@ function bossAI(m, ax, ay, slow, dt) {
     if (m.stormCd <= 0 && m.stormN > 0) {
       m.stormCd = STORM_GAP;
       m.stormN--;
-      run.hazards.push({ kind: "bolt", x: p.x, y: p.y, r: THUNDER_R, t: THUNDER_DELAY, max: THUNDER_DELAY, dmg: Math.round(m.dmg * 0.8) });
+      run.hazards.push({ kind: "bolt", x: p.x, y: p.y, r: THUNDER_R, t: STORM_DELAY, max: STORM_DELAY, dmg: Math.round(m.dmg * 0.8) });
     }
     if (m.stormN <= 0 && m.stormCd <= 0) endPattern(m);
   } else if (m.mode === "summon") {
