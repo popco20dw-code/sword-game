@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v223";
+const GAME_VERSION = "v224";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -6240,9 +6240,13 @@ function update(dt) {
       for (let k = -2; k <= 2; k++) r.adds2 = (r.adds2 || []).concat({ x: sh.x, y: sh.y, vx: Math.cos(a0 + k * 0.35) * 230, vy: Math.sin(a0 + k * 0.35) * 230, dmg: Math.round(sh.dmg * 0.6), t: 2, ball: "#e8e0ff", owner: sh.owner });
       continue;
     }
+    sh.age = (sh.age || 0) + dt;
+    if (sh.hold > 0) { sh.hold -= dt; continue; }   // 붓글씨: 쓰는 동안은 제자리 (판정 없음)
+    if (sh.ay) sh.vy += sh.ay * dt;
     sh.x += sh.vx * dt;
     sh.y += sh.vy * dt;
     sh.t -= dt;
+    if (sh.glyph && sh.y > H - 14) { sh.t = 0; sparksAt(sh.x, H - 14, "#2a2418", 5, 110); continue; }   // 바닥에 닿으면 먹 튐
     if (Math.hypot(sh.x - p.x, sh.y - p.y) < P_R + (sh.hitR ?? 3)) {   // 원고지 글자는 그려진 칸 크기만큼 판정 (v223)
       sh.t = 0;
       curMob = sh.owner;
@@ -10410,17 +10414,24 @@ function archeTick(m, dt) {
         if (k === 1) { const a0 = Math.random() * Math.PI; for (let j = 0; j < 3; j++) { const a = a0 + j * Math.PI / 3; w2Lane([p.x - Math.cos(a) * 700, p.y - Math.sin(a) * 700, p.x + Math.cos(a) * 700, p.y + Math.sin(a) * 700], 28, 0.9, d * 0.8, m, "star"); } }
         if (k === 2) for (let j = 0; j < 6; j++) w2Boom(j ? 40 + Math.random() * (W - 80) : p.x, j ? 140 + Math.random() * (H - 200) : p.y, 40, 0.9 + j * 0.08, d * 0.7, "60,50,30", m);
         if (k === 3) { const a = Math.atan2(p.y - m.y, p.x - m.x); for (let j = -3; j <= 3; j++) w2Shot(m, a + j * 0.16, 230, d * 0.5, "#2a2418", { home: 0.6 }); }
-        if (k === 4) {   // 원고지 탄막 (v223): 글자 줄이 연달아 3줄(30초부터 4줄) 떨어지고, 빈 두 칸이 줄마다 옆으로 옮겨 감
+        if (k === 4) {   // 붓글씨 낙하 (v224): 위쪽 원고지 줄에 문장을 한 글자씩 써 내려간 뒤, 다 쓰면 줄째로 가속해 떨어짐. 빈 두 칸은 줄마다 옆으로 옮겨 감
           const n = 9, cw = W / n, rows = S.surv > 30 ? 4 : 3;
           let gap = Math.floor(Math.random() * (n - 1));
           for (let w = 0; w < rows; w++) {
-            const g = gap;
-            w2Later(w * 0.42, () => { if (m.dead || m.final) return;
-              for (let j = 0; j < n; j++) if (j !== g && j !== g + 1) run.shots.push({ x: cw * (j + 0.5), y: 40, vx: 0, vy: 185 + S.surv * 2, dmg: Math.round(d * 0.55), t: 4.5, ball: "#2a2418", owner: m, hitR: 14, glyph: ARCHE_GLYPHS[Math.floor(Math.random() * ARCHE_GLYPHS.length)] });
+            const g = gap, line = ARCHE_LINES[(S.lineN = (S.lineN || 0) + 1) % ARCHE_LINES.length], y = 64;
+            w2Later(w * 0.62, () => { if (m.dead || m.final) return;
+              const write = 0.045, wait = write * n + 0.22;
+              (S.gridRows ||= []).push({ y, gap: g, t: wait, max: wait });
+              let ci = 0;
+              for (let j = 0; j < n; j++) if (j !== g && j !== g + 1) {
+                const ch = line[ci++] || "끝";
+                w2Later(j * write, () => { if (m.dead || m.final) return; run.shots.push({ x: cw * (j + 0.5), y, vx: 0, vy: 40, ay: 560 + S.surv * 4, dmg: Math.round(d * 0.55), t: 4.5, ball: "#2a2418", owner: m, hitR: 14, glyph: ch, hold: wait - j * write }); });
+              }
+              sfx("learn");
             });
             gap = clamp(gap + (Math.random() < 0.5 ? -2 : 2), 0, n - 2);
           }
-          S.barT = Math.max(S.barT, 0.42 * rows);
+          S.barT = Math.max(S.barT, 0.62 * rows + 0.3);
         }
       }
       if (S.surv >= 60) {
@@ -10516,6 +10527,7 @@ const ARCHE_FRAME_H = 100;   // 액자 반지름 (v201: 78 → 100, 한 변 156 
 const ARCHE_ACT2_AT = 0.95;   // 2막으로 넘어가는 체력 (v217: 80% → 95%, 1막 짧게·2막 길게)
 const ARCHE_ACT5_AT = 0.25;   // 5막으로 넘어가는 체력 (v205: 다시 25%, 4막 원래 길이)
 const ARCHE_WIDEN_PER = 0.03, ARCHE_WIDEN_R = 60;   // 4막: 체력 3%만큼 때릴 때마다 원 반지름 +60
+const ARCHE_LINES = ["네이름을지운다", "마지막한줄이다", "끝은곧시작이다", "세계를다시쓴다", "이야기는끝났다"];   // 붓글씨 낙하 문장 (빈 두 칸을 뺀 7칸)
 const ARCHE_INK_SLOW = 0.4;   // 잉크 웅덩이 안에서 이동 속도 −40% (v200: −70%는 너무 셈)
 const ARCHE_GLYPHS = ["끝", "선", "획", "점", "글", "꿈", "별", "길"], ARCHE_FINAL_WIN = 4;
 const ARCHE_PAINT = [["255,95,86", "빨강"], ["255,210,74", "노랑"], ["95,170,255", "파랑"], ["110,210,120", "초록"]];
@@ -10551,6 +10563,7 @@ function archeFx(m, dt) {
     }
   }
   if (S.paint5) { S.paint5.t -= dt; if (S.paint5.t <= 0) S.paint5 = null; }
+  if (S.gridRows) { for (const g of S.gridRows) g.t -= dt; S.gridRows = S.gridRows.filter(g => g.t > 0); }
   if (S.ringC) { S.ringC.t -= dt; for (const e of S.ringC.em) e.t -= dt; S.ringC.em = S.ringC.em.filter(e => e.t > 0); if (S.ringC.t <= 0) S.ringC = null; }
   const b = S.beam5;
   if (b) {   // 회전하는 붓대: 예고 뒤 돌면서 닿으면 피해
@@ -10774,6 +10787,15 @@ function drawArcheFx(a, t) {
       const band = (a0, a1) => { if (e.horiz) { ctx.fillRect(e.pos - e.w / 2, a0, e.w, a1 - a0); ctx.strokeRect(e.pos - e.w / 2, a0, e.w, a1 - a0); } else { ctx.fillRect(a0, e.pos - e.w / 2, a1 - a0, e.w); ctx.strokeRect(a0, e.pos - e.w / 2, a1 - a0, e.w); } };
       band(e.horiz ? 60 : 0, e.gap - e.gw / 2); band(e.gap + e.gw / 2, e.horiz ? H : W);
     }
+    ctx.restore();
+  }
+  for (const g of S.gridRows || []) {   // 붓글씨 원고지 줄: 쓰는 동안 칸이 보이고, 빈 두 칸은 초록
+    const cw = W / 9, k = Math.min(1, (g.max - g.t) / 0.1);
+    ctx.save(); ctx.globalAlpha = k;
+    ctx.fillStyle = "rgba(246,239,220,.18)"; ctx.fillRect(0, g.y - 16, W, 32);
+    ctx.strokeStyle = "rgba(192,80,58,.55)"; ctx.lineWidth = 1;
+    for (let j = 0; j < 9; j++) ctx.strokeRect(cw * j + 4, g.y - 13, cw - 8, 26);
+    ctx.fillStyle = "rgba(125,255,178,.28)"; ctx.fillRect(cw * g.gap + 4, g.y - 13, cw * 2 - 8, 26);
     ctx.restore();
   }
   const rc = S.ringC;
@@ -11732,9 +11754,19 @@ function draw() {
       ctx.restore(); ctx.strokeStyle = "#ffb08a"; ctx.lineWidth = 2;
       continue;
     }
-    if (sh.glyph) {   // 아르케 원고지 탄막: 원고지 칸 속 글자
-      ctx.save(); ctx.fillStyle = "#f6efdc"; ctx.fillRect(sh.x - 10, sh.y - 10, 20, 20); ctx.strokeStyle = "#c0503a"; ctx.lineWidth = 1.5; ctx.strokeRect(sh.x - 10, sh.y - 10, 20, 20);
-      ctx.fillStyle = "#2a2418"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(sh.glyph, sh.x, sh.y + 1); ctx.restore();
+    if (sh.glyph) {   // 아르케 붓글씨: 써질 때 커졌다 줄어들고, 떨어질 때 먹 꼬리가 남음 (v224)
+      const a = Math.min(1, (sh.age || 0) / 0.12), sc = 1 + (1 - a) * 0.9, fall = !(sh.hold > 0);
+      if (fall && sh.vy > 140) {
+        const L = Math.min(90, sh.vy * 0.16), g = ctx.createLinearGradient(sh.x, sh.y - L, sh.x, sh.y);
+        g.addColorStop(0, "rgba(30,24,16,0)"); g.addColorStop(1, "rgba(30,24,16,.55)");
+        ctx.fillStyle = g; ctx.fillRect(sh.x - 7, sh.y - L, 14, L);
+      }
+      ctx.save(); ctx.translate(sh.x, sh.y); ctx.scale(sc, sc); ctx.globalAlpha = a;
+      ctx.fillStyle = "rgba(240,216,144,.45)"; ctx.fillRect(-15, -15, 30, 30);
+      ctx.fillStyle = "#f6efdc"; ctx.fillRect(-12, -12, 24, 24);
+      ctx.strokeStyle = "#c0503a"; ctx.lineWidth = 1.5; ctx.strokeRect(-12, -12, 24, 24);
+      ctx.fillStyle = "#1e1810"; ctx.font = "900 17px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(sh.glyph, 0, 1);
+      ctx.restore();
       ctx.strokeStyle = "#ffb08a"; ctx.lineWidth = 2;
       continue;
     }
