@@ -964,7 +964,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
   </div>
 
   <section class="anvil" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden>
-    <p class="mine-hint">돌을 캘 때마다 <b id="per-rock">10 G</b>를 얻습니다. 캘 때마다 돌이 다른 자리로 옮겨 가요. 가끔 황금 광맥(골드 20배)이 터져요.</p>
+    <p class="mine-hint">1회 채굴 <b id="per-rock">10 G</b> · 가끔 황금 광맥(골드 ×20)</p>
     <div class="rock-field" id="rock-field">
       <button class="rock" id="rock" aria-label="돌 캐기">
         <span id="rock-art" aria-hidden="true"></span>
@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v212";
+const GAME_VERSION = "v213";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1768,7 +1768,7 @@ function renderJourney() {
       ${ok ? `<button class="claim" data-claim>보상 받기</button>` : ""}</div>`;
   }
   const traits = !traitsOpen ? "" : `<div class="traits">
-      <p class="hint">강화·채굴·사냥으로 경험치를 얻어요. 등급이 오를 때마다 특성 포인트 1개. 남은 포인트 <b>${pts}</b></p>` +
+      <p class="hint">경험치: 강화·채굴·사냥 · 등급마다 특성 포인트 1 · 남은 포인트 <b>${pts}</b></p>` +
     TRAITS.map(t => {
       const n = state.traits[t.key];
       return `<div class="trait"><div><b>${t.name}</b> <small>${n}/${t.max}</small><span>${n ? t.desc(n) : "아직 올리지 않음"}${n < t.max ? ` → ${t.desc(n + 1)}` : ""}</span></div>
@@ -1796,7 +1796,7 @@ function render() {
     .filter(x => x[2] > 0);
   $("wallet").innerHTML = owned.length
     ? owned.map(([name, c, n]) => `<span><i style="background:${c};color:${c}"></i>${name} <b>${n.toLocaleString("ko-KR")}</b></span>`).join("")
-    : `<em>광산과 사냥터에서 모은 재료가 여기에 보여요</em>`;
+    : `<em>재료 없음</em>`;
   $("side-sword").textContent = "+" + state.sword;
   $("side-pick").textContent = "+" + state.pick;
   for (const k of Object.keys(ITEMS)) $("item-" + k).setAttribute("aria-selected", String(!armorOpen && k === current));
@@ -1879,8 +1879,8 @@ function render() {
   const mn = state.miners, mc = minerCost(mn);
   $("miners").innerHTML = `<h4>광부 <small>${mn}/${MINER_MAX}명</small></h4>
     <div>
-      <span>${mn ? `${MINER_EVERY}초마다 ${mn}명이 돌을 하나씩 캐요. 골드는 절반, 보석·룬석 확률은 1/3. 게임을 닫아도 최대 2시간 일해요.`
-                 : `광부를 고용하면 ${MINER_EVERY}초마다 자동으로 돌을 캐요. 게임을 닫아도 최대 2시간 일해요.`}
+      <span>${mn ? `광부 ${mn}명 · ${MINER_EVERY}초마다 채굴 · 골드 절반 · 보석·룬석 확률 1/3 · 오프라인 최대 2시간`
+                 : `광부: ${MINER_EVERY}초마다 자동 채굴 · 오프라인 최대 2시간`}
         ${minerNote ? `<br><small>${minerNote}</small>` : ""}</span>
       <button data-hire ${mn >= MINER_MAX || state.gold < mc ? "disabled" : ""}>${mn >= MINER_MAX ? "최대" : `고용 · ${won(mc)}`}</button>
     </div>`;
@@ -4272,7 +4272,7 @@ function treeShell() {
       ${n.kind === "major" ? `<circle class="halo" r="${r + 7}"/>` : ""}<circle class="body" r="${r}"/><text>${text}</text></g>`;
   }).join("");
   return `<div class="skills-head"><h3>스킬 트리</h3><span id="t-have"></span></div>
-    <p class="hint">끌어서 둘러보고, 두 손가락(휠)으로 확대해요. 배운 노드와 <b>이어진 노드</b>만 배울 수 있고, 밖으로 갈수록 비싸요. ★ 큰 능력 앞에는 ⚠ 대가가 있어요.</p>
+    <p class="hint">드래그: 이동 · 두 손가락(휠): 확대 · <b>이어진 노드</b>만 습득 가능 · 바깥일수록 비쌈 · ★ 큰 능력 앞에 ⚠ 대가</p>
     <div class="tsum" id="t-sum"></div>
     <div class="tview" id="t-view">
       <svg id="tree-svg"><g id="t-g">${rings}${labels}${edges}
@@ -4304,8 +4304,8 @@ function treeUpdate() {
   tSet("t-detail", sel ? `<div style="--bc:${sel.br.color}"><b>${sel.major ? `★ ${sel.major}` : sel.kind === "curse" ? "⚠ 대가" : `${sel.br.name} · ${sel.d}번째 고리`}</b>
       <p>${nodeDesc(sel)}</p>
       ${treeHas(sel.id) ? `<button disabled>배움</button>`
-        : `<button class="go" data-tbuy="${sel.id}" ${treeCanBuy(sel) && state.runes >= treeCost(sel) ? "" : "disabled"}>${treeCanBuy(sel) ? `배우기 · 룬석 ${treeCost(sel)}` : `이어진 노드를 먼저 배워야 해요 (룬석 ${treeCost(sel)})`}</button>`}</div>`
-    : `<p>노드를 눌러 설명을 보고 배울 수 있어요. 가운데 '시작'에서부터 이어 나가요.</p>`);
+        : `<button class="go" data-tbuy="${sel.id}" ${treeCanBuy(sel) && state.runes >= treeCost(sel) ? "" : "disabled"}>${treeCanBuy(sel) ? `배우기 · 룬석 ${treeCost(sel)}` : `해금 조건: 이어진 노드 (룬석 ${treeCost(sel)})`}</button>`}</div>`
+    : `<p>노드 선택 → 설명·습득 · '시작'부터 연결</p>`);
   const sp = treeSpent();
   const rb = $("t-reset");
   if (rb) { rb.textContent = `트리 초기화 (룬석 ${sp.toLocaleString("ko-KR")} 돌려받기)`; rb.disabled = !sp; }
@@ -4403,21 +4403,21 @@ const CHARS = [
   { key: "alchemist", name: "연금술사", tier: "epic", color: "#d4a84a",
     desc: lv => `몹 골드 +${20 + 2 * (lv - 1)}%. 보스를 잡으면 ${40 + 3 * (lv - 1)}% 확률로 보스 재료 1개 더.` },
   { key: "demon", name: "악마", tier: "epic", color: "#8a3aa3",
-    desc: lv => `기본 공격마다 최대 체력의 1%를 잃는 대신 모든 피해 ×${fmt(1.6 + 0.05 * (lv - 1))}. 이 대가로는 쓰러지지 않아요.` },
+    desc: lv => `기본 공격마다 최대 체력의 1%를 잃는 대신 모든 피해 ×${fmt(1.6 + 0.05 * (lv - 1))}. 이 대가로는 쓰러지지 않음.` },
   { key: "angel", name: "천사", tier: "epic", color: "#fff6c8",
     desc: lv => `사냥마다 한 번, 쓰러지면 체력 ${50 + 3 * (lv - 1)}%로 부활하고 2초 동안 무적.` },
   { key: "trickster", name: "사기꾼", tier: "epic", color: "#e0a0ff",
-    desc: lv => `스킬 칸이 3칸으로 늘어나요.${lv > 1 ? ` 스킬 재사용 시간 −${2 * (lv - 1)}%.` : ""}` },
+    desc: lv => `스킬 칸 3칸.${lv > 1 ? ` 스킬 재사용 시간 −${2 * (lv - 1)}%.` : ""}` },
   { key: "archmage", name: "앨리온", tier: "legend", color: "#8f7cff", title: "별빛 대마도사",
     line: "마력의 흐름이… 당신의 검에 깃들었다.", ultName: "대마법진", ultCd: lv => 90 - 2 * (lv - 1),
     desc: lv => `패시브 마력 연쇄: 벨 때마다 근처 적 2마리에게 마법이 튀어 공격력의 ${25 + 2 * (lv - 1)}% (보스 절반). ` +
       `궁극기 대마법진 (재사용 ${90 - 2 * (lv - 1)}초): 8초 동안 거대 마법진이 0.5초마다 공격력 ×${fmt(2 + 0.15 * (lv - 1))} (보스 절반). 궁극기 버튼을 조이스틱처럼 끌어서 마법진을 움직여요.` },
   { key: "dragonSlayer", name: "드래곤 슬레이어", tier: "legend", color: "#d0443a", title: "용을 벤 자",
-    line: "킹 드래곤의 비늘이 아직 따뜻하군. 다음은 누구지?", ultName: "용신화", ultCd: lv => 90 - 2 * (lv - 1), unlock: () => (state.bossKills.lair || 0) > 0, lockText: "킹 드래곤 처치 후 등장",
+    line: "킹 드래곤의 비늘이 아직 따뜻하군. 다음은 누구지?", ultName: "용신화", ultCd: lv => 90 - 2 * (lv - 1), unlock: () => (state.bossKills.lair || 0) > 0, lockText: "해금 조건: 킹 드래곤 처치",
     desc: lv => `패시브 용린의 가호: 기절·빙결·속박·둔화 시간 ${50 + 2 * (lv - 1)}% 감소. ` +
       `궁극기 용신화 (재사용 ${90 - 2 * (lv - 1)}초): 10초 동안 용으로 변신, 최대 체력 +${50 + 3 * (lv - 1)}% (그만큼 회복), 이동 속도 +${30 + 2 * (lv - 1)}%, 받는 피해 35% 감소, 스킬이 브레스(공격력 ×${fmt(4 + 0.3 * (lv - 1))}, 3초)·발톱 휘두르기(×${fmt(3 + 0.2 * (lv - 1))}, 2초) 2개로 바뀜 (보스 절반).` },
   { key: "hypernova", name: "하이퍼노바", tier: "legend", color: "#ff9fe0", title: "별을 삼킨 자를 쓰러뜨린 자",
-    line: "별이 죽을 때, 가장 밝게 빛나는 법이지.", ultName: "블랙홀", ultCd: lv => 100 - 2 * (lv - 1), unlock: () => (state.bossKills.rift || 0) > 0, lockText: "별을 삼킨 자 처치 후 등장",
+    line: "별이 죽을 때, 가장 밝게 빛나는 법이지.", ultName: "블랙홀", ultCd: lv => 100 - 2 * (lv - 1), unlock: () => (state.bossKills.rift || 0) > 0, lockText: "해금 조건: 별을 삼킨 자 처치",
     desc: lv => `패시브 초신성: 몹을 처치하면 그 자리에서 폭발, 반경 70에 공격력의 ${60 + 4 * (lv - 1)}% (보스 30%, 연쇄 가능). ` +
       `궁극기 블랙홀 (재사용 ${100 - 2 * (lv - 1)}초): ${HOLE_DUR}초 동안 모든 적을 끌어모아 0.5초마다 공격력 ×3, 마지막에 ×${15 + (lv - 1)} 대폭발 (보스 절반).` },
 ];
@@ -4501,8 +4501,8 @@ const gradeStars = t => "★".repeat(t.stars) + "☆".repeat(5 - t.stars);
 function renderArmor() {
   let html;
   if (!armorUnlocked()) {
-    html = `<div class="a-lock">${armorSvg("head-hero")}<b>방어구는 아직 잠겨 있어요</b>
-      <span>망자의 묘지 보스 <b>암흑사신</b>을 처치하면 열려요.<br>방어구는 상점의 <b>방어구 뽑기</b>로 얻고, 여기서 장착·강화해요.</span></div>`;
+    html = `<div class="a-lock">${armorSvg("head-hero")}<b>방어구 🔒</b>
+      <span>해금 조건: 망자의 묘지 <b>암흑사신</b> 처치<br>획득: 상점 방어구 뽑기</span></div>`;
   } else {
     const eq = state.armor.equip;
     const stars = ARMOR_SLOTS.filter(sl => eq[sl.key]?.endsWith("-star")).length;
@@ -4537,12 +4537,12 @@ function renderArmor() {
         <div class="a-msg ${armorMsg?.[1] ?? ""}" role="status">${armorMsg?.[0] ?? ""}</div>
         ${max ? "" : `<dl class="odds" style="grid-template-columns:repeat(2,1fr)">
           <div class="good"><dt>성공</dt><dd>${+(+sc).toFixed(2)}%</dd></div><div class="${kc ? "" : "none"}"><dt>실패 (단계 유지)</dt><dd>${+(+kc).toFixed(2)}%</dd></div></dl>`}
-        <div class="a-cost">${costTxt}<br><small>강화석은 방어구 뽑기에서 얻어요 (한 번에 ${PULL_STONES}개 + 중복은 강화석으로)</small></div>
+        <div class="a-cost">${costTxt}<br><small>강화석 획득: 방어구 뽑기 (1회 ${PULL_STONES}개 · 중복은 강화석으로)</small></div>
         <div class="a-acts"><button class="primary" data-aup ${ok ? "" : "disabled"}>${max ? "최대 단계" : "강화"}</button>
           <button data-aoff>해제</button></div>
       </div>`;
     } else {
-      main = `<div class="a-main" style="--c:#555"><div class="a-eff">${ASLOT[armorSel].name}에 장착한 방어구가 없어요.</div></div>`;
+      main = `<div class="a-main" style="--c:#555"><div class="a-eff">${ASLOT[armorSel].name}: 장착 없음</div></div>`;
     }
     const mine = Object.keys(state.armor.owned).filter(k => k.startsWith(armorSel + "-"))
       .sort((a, b) => ARMOR_TYPES.indexOf(armorParts(b).type) - ARMOR_TYPES.indexOf(armorParts(a).type));
@@ -4552,7 +4552,7 @@ function renderArmor() {
         <div class="t">${armorName(k)} +${lv}<small>${type.grade}</small></div>
         <div class="e">체력 +${armorHp(k, lv)}${armorEffect(k, lv) ? " · " + armorEffect(k, lv) : ""}</div>
         <button data-aequip="${k}" ${on ? "disabled" : ""}>${on ? "장착 중" : "장착"}</button></div>`;
-    }).join("") : `<div class="empty">아직 가진 ${ASLOT[armorSel].name}가 없어요. 상점 → 방어구 뽑기에서 얻을 수 있어요.</div>`;
+    }).join("") : `<div class="empty">${ASLOT[armorSel].name} 없음 · 획득: 상점 → 방어구 뽑기</div>`;
     html = `<div class="a-slots" role="tablist">${slots}</div>${sum}${main}<h4>가진 ${ASLOT[armorSel].name}</h4><div class="a-list">${list}</div>`;
   }
   if (html !== armorHtml) { armorHtml = html; $("armor-panel").innerHTML = html; }
@@ -4575,12 +4575,12 @@ function enhanceArmor() {
     delta = `+${lv + 1}`;
   } else if (true) {   // 하락 없음 (v148)
     sfx("fail");
-    armorMsg = ["강화 실패… 단계는 그대로예요.", "warn"];
+    armorMsg = ["강화 실패 · 단계 유지", "warn"];
     delta = "실패";
   } else if (state.inv.noDrop > 0) {
     state.inv.noDrop--;
     sfx("block");
-    armorMsg = [`하락방지권이 단계를 지켰어요! (남은 ${state.inv.noDrop}장)`, "warn"];
+    armorMsg = [`하락방지권 사용 · 단계 유지 (남은 ${state.inv.noDrop}장)`, "warn"];
     delta = "하락 방어";
   } else {
     state.armor.owned[id] = lv - 1;
@@ -4598,7 +4598,7 @@ try { gachaSkip = localStorage.getItem("sword-forge-gacha-skip") === "1"; } catc
 
 function gachaBox() {
   if (!armorUnlocked()) return `<div class="g-box"><div class="g-mini" style="filter:grayscale(1);opacity:.4"></div><h3>방어구 뽑기</h3>
-    <p>망자의 묘지 보스 <b>암흑사신</b>을 처치하면 열려요.</p></div>`;
+    <p>해금 조건: 망자의 묘지 <b>암흑사신</b> 처치</p></div>`;
   const have = state.mats[GACHA_MAT];
   const rows = Object.entries(ARMOR_GRADES).map(([st, g]) => { const ts = ARMOR_TYPES.filter(t => t.stars === +st);
     return `<tr><td style="color:${ts[0].color}">${"★".repeat(+st)}</td><td>${ts[0].grade}: ${ts.map(t => `<span style="color:${t.color}">${t.pre.trim()}</span>`).join(" · ")}</td>
@@ -4606,7 +4606,7 @@ function gachaBox() {
   return `<div class="g-box">
     <div class="g-mini"></div>
     <h3>방어구 뽑기</h3>
-    <p>${matName(GACHA_MAT)} ${GACHA_COST}개로 1회. 투구·갑옷·신발 중 하나가 나와요. 상위 방어구일수록 드물어요.<br>뽑을 때마다 강화석 ${PULL_STONES}개, 이미 가진 방어구가 나오면 강화석으로 바뀌어요.</p>
+    <p>1회: ${matName(GACHA_MAT)} ${GACHA_COST}개 · 투구·갑옷·신발 중 1개 · 상위 방어구일수록 희귀<br>1회마다 강화석 ${PULL_STONES}개 · 중복은 강화석으로</p>
     <div class="g-have">보유 ${matName(GACHA_MAT)} <b>${have.toLocaleString("ko-KR")}</b> · 강화석 <b>${state.astones.toLocaleString("ko-KR")}</b> · 지금까지 ${state.armor.pulls}회</div>
     <div class="g-btns">
       <button data-pull="1" ${have < GACHA_COST ? "disabled" : ""}>1회 뽑기<span>${matName(GACHA_MAT)} ${GACHA_COST}</span></button>
@@ -4689,7 +4689,7 @@ function showGacha(results, best) {
   const deal = flash => {
     gTimers.forEach(clearTimeout);
     gTimers = [];
-    stage.innerHTML = cards + `<p class="g-tap">카드를 눌러 뒤집으세요</p>` + (flash ? `<div class="g-flash"></div>` : "");
+    stage.innerHTML = cards + `<p class="g-tap">카드를 눌러 뒤집기</p>` + (flash ? `<div class="g-flash"></div>` : "");
     stage.querySelectorAll(".g-card").forEach(el => el.addEventListener("click", () => flip(el)));
     $("g-skip").textContent = n > 1 ? "모두 뒤집기" : "뒤집기";
     $("g-skip").onclick = flipAll;
@@ -4782,7 +4782,7 @@ function charShop() {
   const head = `<div class="cg-box">
     <div class="cg-orb-mini"></div>
     <h3>캐릭터 뽑기</h3>
-    <p>뽑기권은 보스를 잡으면 낮은 확률로 나와요 (월드 1 초원 3% → 용의 둥지 15% · 월드 2 25% · 던전 클리어 1장). 못 받은 보스의 확률이 쌓여 ${TICKET_PITY}%가 되면 확정.</p>
+    <p>뽑기권 획득: 보스 처치 시 확률 (월드 1 초원 3% → 용의 둥지 15% · 월드 2 25% · 던전 클리어 1장) · 놓친 확률 누적 ${TICKET_PITY}%면 확정</p>
     <div class="g-have">뽑기권 <b>${state.ctickets}</b>장 · 소울 <b>${state.souls.toLocaleString("ko-KR")}</b> · 천장 ${Math.min(100, Math.floor(state.ctPity / TICKET_PITY * 100))}%</div>
     <div class="cg-pulls"><button class="cg-pull" data-cpull ${state.ctickets < 1 ? "disabled" : ""}>1회 뽑기<small>뽑기권 1장</small></button>
       <button class="cg-pull" data-cpull10 ${state.ctickets < 10 ? "disabled" : ""}>10회 뽑기<small>뽑기권 10장</small></button></div>
@@ -4791,7 +4791,7 @@ function charShop() {
       <tr><td style="color:#ffd24a">전설 캐릭터</td><td>${+(LEGEND_RATE * legOpen).toFixed(2)}% (열린 전설 ${legOpen}명, 한 명당 ${LEGEND_RATE}%)</td></tr>
       ${CPULL.map(([k, v]) => `<tr><td>${{ epicChar: "에픽 캐릭터", commonChar: "일반 캐릭터", epicShard: "에픽 조각 1~2", commonShard: "일반 조각 1~3" }[k]}</td><td>${v}%</td></tr>`).join("")}
       <tr><td>소울 20~60</td><td>나머지</td></tr></table>
-      <p class="hint">조각은 일반 10개·에픽 20개를 모으면 그 캐릭터가 돼요. 이미 가진 캐릭터와 조각은 소울로 바뀌어요 (중복 캐릭터: 일반 100 · 에픽 300 · 전설 1,000).</p></details>
+      <p class="hint">조각: 일반 10개 · 에픽 20개 → 캐릭터 · 중복은 소울로 (일반 100 · 에픽 300 · 전설 1,000)</p></details>
   </div>`;
   const cards = CHARS.map(c => {
     const t = CHAR_TIER[c.tier], has = state.chars[c.key], on = state.char === c.key, lv = cl(c.key);
@@ -4801,7 +4801,7 @@ function charShop() {
       const cost = charUpCost(c.key);
       foot = `<div class="cc-btns">${on ? `<button class="alt" disabled>사용 중</button>` : `<button class="alt" data-char-use="${c.key}">선택</button>`}
         ${lv >= CHAR_MAX ? `<button disabled>최대 Lv</button>` : `<button data-char-up="${c.key}" ${state.souls < cost ? "disabled" : ""}>강화 · 소울 ${cost}</button>`}</div>`;
-    } else if (c.tier === "legend") foot = `<div class="price">${locked ? "🔒 " + c.lockText : "뽑기로만 얻을 수 있어요"}</div>`;
+    } else if (c.tier === "legend") foot = `<div class="price">${locked ? "🔒 " + c.lockText : "획득: 뽑기"}</div>`;
     else foot = `<div class="price">조각 ${state.shards[c.key] || 0}/${t.need}</div>`;
     return `<div class="char-card ${on ? "on" : ""} ${has ? "" : "missing"} tier-${c.tier}" style="--c:${c.color};--tc:${t.color}">
       <img class="avatar" src="${charIcon(c.key)}" alt="">
@@ -4873,7 +4873,7 @@ function revealChar(res) {
   card.innerHTML = res.type === "soul"
     ? `<div class="cg-soul">✦</div><b>소울 +${res.n}</b><small>캐릭터 강화 재료</small>`
     : `<img src="${charIcon(res.key)}" alt=""><span class="tier">${t.name}</span><b>${c.name}${res.type === "shard" ? ` 조각 ×${res.n}` : ""}</b>
-       <small>${res.dup ? `이미 가지고 있어서 소울 +${res.dup}` : res.unlocked ? "조각을 다 모아서 캐릭터를 얻었어요!" : res.isNew ? "새 캐릭터!" : `조각 ${state.shards[res.key] || 0}/${t.need}`}</small>`;
+       <small>${res.dup ? `중복 · 소울 +${res.dup}` : res.unlocked ? "조각 완성 · 캐릭터 획득!" : res.isNew ? "새 캐릭터!" : `조각 ${state.shards[res.key] || 0}/${t.need}`}</small>`;
   $("cg-skip").hidden = true; $("cg-ok").hidden = false;
   if (res.rank >= 4) sfx("fanfare");
 }
@@ -4986,11 +4986,11 @@ function merchRefresh() {
 function merchView() {
   const M = merchant();
   const name = sl => sl.kind === "half" ? "확률 50% 주문서" : sl.kind === "shard" ? `${CH[sl.key].name} 조각` : matName(sl.key);
-  const desc = sl => sl.kind === "half" ? "다음 강화 한 번의 성공 확률을 50%까지 올려 줘요 (50%보다 낮을 때만 쓰여요). 귀한 물건이라 하나만 팔아요."
+  const desc = sl => sl.kind === "half" ? "다음 강화 1회 성공 확률 50%로 (50% 미만일 때만) · 1개 한정"
     : sl.kind === "shard" ? `${CHAR_TIER[CH[sl.key].tier].name} 캐릭터 · 지금 조각 ${state.shards[sl.key] || 0}/${CHAR_TIER[CH[sl.key].tier].need}`
     : `보유 ${state.mats[sl.key]}개${neededMatKeys().includes(sl.key) ? " · 지금 검 강화에 필요" : ""}`;
   const col = sl => sl.kind === "half" ? "#ffd24a" : sl.kind === "shard" ? CH[sl.key].color : (BOSS_MATS.find(b => b.key === sl.key)?.color || "#ccc");
-  return `<p class="hint">매일 자정(한국 시간)에 물건이 바뀌어요. 칸마다 골드 · 루비 · 다이아몬드 중 하나로 값을 받아요.</p>
+  return `<p class="hint">매일 자정(한국 시간) 교체 · 칸마다 골드·루비·다이아몬드 중 하나로 결제</p>
     <div class="merch">${M.slots.map((sl, i) => `
       <div class="ware mslot${sl.sold ? " sold" : ""}${sl.kind === "half" ? " rare" : ""}" style="--mc:${col(sl)}">
         <h3>${name(sl)}${sl.qty > 1 ? ` <small>×${sl.qty}</small>` : ""}</h3>
@@ -5019,12 +5019,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function dungeon2Card() {
   const lv = state.sword, D = DUNGEON2, P = DUNGEON2_PRIZE, n = D.bosses.length;
-  if (!dungeon2Open()) return `<div class="zone w2lock"><h3>${D.name}</h3><p>별의 균열에서 <b>별을 삼킨 자</b>를 처치하면 열려요.</p></div>`;
+  if (!dungeon2Open()) return `<div class="zone w2lock"><h3>${D.name}</h3><p>해금 조건: 별의 균열 <b>별을 삼킨 자</b> 처치</p></div>`;
   return `<h4 class="extra-h">월드 2 던전</h4>
       <div class="zone" style="--zc:#ff9fe0">
         <h3>${D.name}</h3>
-        <p class="${lv < D.rec ? "weak" : ""}">권장 검 +${D.rec}${lv < D.rec ? " · 지금 검으로는 위험해요" : ""}</p>
-        <p>월드 2 보스 ${n - 1}마리와 연달아 싸우고, 마지막에 <b>숨은 보스</b>가 나타나요. 보스를 잡을 때마다 체력 30% 회복, <b>3마리마다 별빛 쉼터</b>(체력 모두 회복 · 스킬 바꾸기).</p>
+        <p class="${lv < D.rec ? "weak" : ""}">권장 검 +${D.rec}${lv < D.rec ? " · 위험" : ""}</p>
+        <p>월드 2 보스 ${n - 1}마리 연전 → <b>숨은 보스</b> · 보스 처치마다 체력 30% 회복 · <b>3마리마다 별빛 쉼터</b>(체력 전부 회복 · 스킬 교체)</p>
         <p>보상은 모두 잡아야 한꺼번에: ${won(P.gold)} · ${matName("star")} ${P.mats.star} · 룬석 ${P.runes} · 월드 2 보스 재료 각 3개. 도중에 쓰러지면 보상 없음.</p>
         <p>최고 기록 ${state.dungeon2Best}/${n} · 클리어 ${state.dungeon2Clears}회</p>
         <button data-zone="dungeon2">입장</button>
@@ -5036,7 +5036,7 @@ function renderZones() {
   const zones = (huntWorld === "2" ? ZONES2 : ZONES).map(z => `
       <div class="zone" style="--zc:${z.boss.color}">
         <h3>${z.name}</h3>
-        <p class="${lv < z.rec ? "weak" : ""}">권장 검 +${z.rec}${lv < z.rec ? " · 지금 검으로는 위험해요" : ""}</p>
+        <p class="${lv < z.rec ? "weak" : ""}">권장 검 +${z.rec}${lv < z.rec ? " · 위험" : ""}</p>
         <p>${z.mob.name}${z.alt ? "·" + z.alt.name : ""} · 보스 ${z.boss.name} → ${matName(z.boss.mat)} (보유 ${state.mats[z.boss.mat]}개) + ${matName("star")} ${zoneStars(z)}개</p>
         <p>일반 몹: ${Object.entries(z.drops).map(([k, c]) => `${matName(k)} ${c}%`).join(", ")}, 룬석 ${z.rune}%</p>
         <button data-zone="${z.key}">입장</button>
@@ -5046,8 +5046,8 @@ function renderZones() {
   const dungeonCard = `
       <div class="zone" style="--zc:#b07aff">
         <h3>${DUNGEON.name}</h3>
-        <p class="${lv < DUNGEON.rec ? "weak" : ""}">권장 검 +${DUNGEON.rec}${lv < DUNGEON.rec ? " · 지금 검으로는 위험해요" : ""}</p>
-        <p>슬라임 킹부터 킹 드래곤까지 보스 ${dl}마리와 연달아 싸워요. 모든 보스가 각 사냥터보다 강해요. 일반 몹은 없고, 보스를 잡을 때마다 체력 30% 회복.</p>
+        <p class="${lv < DUNGEON.rec ? "weak" : ""}">권장 검 +${DUNGEON.rec}${lv < DUNGEON.rec ? " · 위험" : ""}</p>
+        <p>슬라임 킹 ~ 킹 드래곤 보스 ${dl}마리 연전 · 사냥터보다 강함 · 일반 몹 없음 · 보스 처치마다 체력 30% 회복</p>
         <p>보상은 9마리를 모두 잡아야 한꺼번에: ${won(DUNGEON_PRIZE.gold)} · ${matName("star")} ${DUNGEON_PRIZE.mats.star} · 룬석 ${DUNGEON_PRIZE.runes} · 보스 재료 각 2개. 도중에 쓰러지면 보상 없음.</p>
         <p>최고 기록 ${state.dungeonBest}/${dl} · 클리어 ${state.dungeonClears}회</p>
         <button data-zone="dungeon">입장</button>
@@ -5100,7 +5100,7 @@ function renderZones() {
   }
   if (huntView === "bosses") {
     $("zones").innerHTML = head + `
-      <p class="hint">던전 보스와 바로 1:1로 싸워 볼 수 있어요. 던전과 같은 세기이고, 연습이라 보상과 기록은 없어요.</p>` +
+      <p class="hint">던전 보스 1:1 연습 · 던전과 같은 세기 · 보상·기록 없음</p>` +
       DUNGEON.bosses.map((b, i) => `
       <div class="zone" style="--zc:${b.color}">
         <h3>${i + 1}. ${b.name}</h3>
@@ -5113,13 +5113,13 @@ function renderZones() {
     ? `<div class="hunt-me"><span class="hm-dot" style="background:${CH[state.char].color}"></span><div><b>${CH[state.char].name} Lv ${cl(state.char)}</b><small>검 +${lv} · 공격력 ${myAtk().toLocaleString("ko-KR")} · 체력 ${myHp()}</small></div><button data-goto="grow">바꾸기</button></div>` +
       seg("world", huntWorld, [["1", "월드 1"], ["2", world2Open() ? "월드 2" : "월드 2 🔒"], ["3", w3Open() ? "월드 3" : "월드 3 🔒"]]) +
       (huntWorld === "3" ? w3View() : huntWorld === "2" && !world2Open()
-        ? `<div class="zone w2lock"><h3>월드 2: 별이 떨어진 대륙</h3><p>용의 둥지에서 <b>킹 드래곤</b>을 처치하면 열려요.</p><p>새 사냥터와 보스, 검 +125까지의 강화가 기다려요.</p></div>`
+        ? `<div class="zone w2lock"><h3>월드 2: 별이 떨어진 대륙</h3><p>해금 조건: 용의 둥지 <b>킹 드래곤</b> 처치</p><p>사냥터 9곳 · 검 최대 +125</p></div>`
         : huntWorld === "2" ? zones + `` + dungeon2Card()
         : zones + `<h4 class="extra-h">추가 콘텐츠</h4>` + dungeonCard + `<div class="zone"><h3>보스 연습</h3><p>던전 보스와 1:1 연습 (보상 없음)</p><button data-hview="bosses">열기</button></div>`)
     : `<div class="skills-head"><h3>장착 스킬</h3><span>룬석 <b>${state.runes}</b>개</span></div>
        <div class="slots" style="grid-template-columns: repeat(${slotCount()}, 1fr)">${slots}</div>
-       <p class="hint">사냥터에는 스킬을 ${slotCount()}개까지 가져갈 수 있어요. 패시브도 한 칸을 차지해요.${
-         slotCount() < 3 ? " 상점의 사기꾼 캐릭터를 쓰면 3칸이 돼요." : ""}${runeSet() ? " 룬 세트로 1칸이 늘었어요." : " 룬 방어구 3부위를 모두 끼면 1칸이 더 늘어나요."}${full ? " 다른 스킬을 쓰려면 하나를 해제하세요." : ""}</p>
+       <p class="hint">스킬 칸 ${slotCount()}개 · 패시브도 한 칸 차지${
+         slotCount() < 3 ? " · 사기꾼 캐릭터: 3칸" : ""}${runeSet() ? " · 룬 세트 +1칸" : " · 룬 방어구 3부위: +1칸"}${full ? " · 칸 가득 참" : ""}</p>
        <div class="skill-list">${skills}</div>`);
 }
 
@@ -5131,7 +5131,7 @@ function charPicker() {
       <button role="radio" data-pick-char="${c.key}" aria-checked="${state.char === c.key}" style="--c:${c.color}">
         <img src="${charIcon(c.key)}" alt="">${c.name}
       </button>`).join("")}</div>
-    <p class="hint"><b>${CH[state.char].name} Lv ${cl(state.char)}</b> · ${CH[state.char].desc(cl(state.char))}${owned.length < CHARS.length ? " 다른 캐릭터는 상점 → 캐릭터 뽑기로 얻어요." : ""}</p>`;
+    <p class="hint"><b>${CH[state.char].name} Lv ${cl(state.char)}</b> · ${CH[state.char].desc(cl(state.char))}${owned.length < CHARS.length ? " · 다른 캐릭터 획득: 상점 → 캐릭터 뽑기" : ""}</p>`;
 }
 
 function learnSkill(key) {
@@ -5278,7 +5278,7 @@ const ultBanned = () => ["escape", "hunt"].includes(run?.zone?.w3?.def.type);   
 function castUlt() {
   const k = legendKey();
   if (!run || run.over || !k || run.ult > 0) return false;
-  if (ultBanned()) { fx(run.p.x, run.p.y - 36, "이 스테이지는 전설 스킬 금지", "#efe6d8", 12); return false; }
+  if (ultBanned()) { fx(run.p.x, run.p.y - 36, "전설 스킬 금지", "#efe6d8", 12); return false; }
   if (run.p.frozen > 0 || run.p.stun > 0) { fx(run.p.x, run.p.y - 36, "사용 불가", "#efe6d8", 12); return false; }
   const c = CH[k], lv = cl(k), p = run.p;
   run.ult = run.ultMax = c.ultCd(lv);
@@ -5563,7 +5563,7 @@ function useSkill(slot) {
   if (run?.stage?.rule?.key === "seal") { if (run.p) fx(run.p.x, run.p.y - 30, "봉인됨", "#f0d890", 12); return; }
   const key = state.equip[slot], s = SK[key];
   if (!run || run.over || slot >= slotCount() || !s || !s.active || run.cds[slot] > 0) return;
-  if (key === "dash" && run.stage?.def.maze) { fx(run.p.x, run.p.y - 30, "미로에서는 돌진 금지", "#efe6d8", 12); return; }
+  if (key === "dash" && run.stage?.def.maze) { fx(run.p.x, run.p.y - 30, "미로: 돌진 금지", "#efe6d8", 12); return; }
   const lv = state.skills[key], p = run.p;
   run.cds[slot] = run.cdMax[slot] = s.cd(lv) * skillCdMul();
   sfx({ dash: "dash", guard: "shield", bomb: "click", whirl: "whirl", drain: "buff", frenzy: "buff", thunder: "click" }[key]);
@@ -5633,7 +5633,11 @@ function drawAmbient(key, t) {
   }
 }
 
+// 패턴 이름만 외치는 알림은 띄우지 않음. 꼭 알아야 하는 행동 지시('기둥 뒤에 숨어라!' 등)만 남김 (v213)
+const FX_MUTE = new Set(["가시 덩굴!", "가시 장미!", "거머리!", "거울 정령!", "근위대!", "꽃잎 소용돌이", "꿈별!", "낙석!", "내려치기!", "도약!", "돌풍!", "먹물!", "모래 폭풍!", "박쥐 떼!", "박치기!", "반격!", "반사 광선!", "발판이 갈라져요!", "발판이 무너져요!", "버섯 소환!", "별똥별!", "분신!", "분열!", "붓의 소용돌이!", "붓질!", "세 머리가 기운을 모은다!", "소용돌이!", "시간 감속!", "시곗바늘!", "시한 폭탄!", "악몽!", "양 떼가 지나가요!", "어둠의 구슬 (따라와요)", "연속 돌진!", "운석!", "입맞춤 ♥", "잉크 폭우!", "잉크!", "촉수 감옥!", "페이지를 넘겨요!", "포자 비!", "프리즘!", "핏빛 비!", "하늘로 날아올랐다!", "해류 폭발!", "환영!", "회전 광선!", "휙!", "되감기!", "도망!", "붓대가 돌아요!", "마지막 한 줄 — 붓대가 돌아요!", "블랙홀! 버티세요", "유사! 빨려 들어가요", "양털 구름! 졸음 주의", "액자에 갇혀요!", "칠해졌어요!", "지워졌어요!", "붓대에 맞았어요!", "튕겨 나감!", "날아감!", "꽃잎 소용돌이!", "양털 구름!", "폭풍!"]);
+const FX_MUTE_PREFIX = ["다시 그리기: ", "따라 하기: "];
 function fx(x, y, text, color, size = 14, vy = 30, t = 0.8) {
+  if (typeof text === "string" && (FX_MUTE.has(text) || FX_MUTE_PREFIX.some(p => text.startsWith(p)))) return;
   run.fx.push({ x, y, text, color, size, vy, t });
 }
 
@@ -5696,7 +5700,7 @@ function twinDown(m) {
   const o = m.partner;
   if (!o.dead && !(o.downed > 0)) {
     m.hp = 0; m.downed = 5; m.ghost = 99; m.mode = "downed";
-    fx(m.x, m.y - m.r - 18, "쓰러짐! 5초 안에 다른 쪽을 잡으세요", "#b8a8ff", 14);
+    fx(m.x, m.y - m.r - 18, "5초 안에 다른 쪽 처치!", "#b8a8ff", 14);
     return true;
   }
   if (o.downed > 0) o.dead = true;   // 둘 다 쓰러뜨림: 짝은 보상 없이 사라지고 이쪽이 보상
@@ -5768,7 +5772,7 @@ function renderRest() {
   const full = activeEquip().every(Boolean);
   const list = SKILLS.filter(s => state.skills[s.key] > 0).map(s => { const on = activeEquip().includes(s.key);
     return `<button class="rest-sk ${on ? "on" : ""}" style="--c:${s.color}" data-rest-sk="${s.key}" ${!on && full ? "disabled" : ""}><i>${skillIcon(s.key)}</i><span>${s.name} Lv ${state.skills[s.key]}</span><small>${on ? "해제" : "장착"}</small></button>`; }).join("");
-  $("rest-body").innerHTML = `<p>보스 ${d.stage}마리 처치 · 남은 보스 ${left}마리${left === 1 ? " (숨은 보스)" : ""}<br>체력을 모두 회복하고 상태 이상을 풀었어요. 다음 보스에 맞게 스킬을 바꿀 수 있어요.</p>
+  $("rest-body").innerHTML = `<p>보스 ${d.stage}마리 처치 · 남은 보스 ${left}마리${left === 1 ? " (숨은 보스)" : ""}<br>체력 전부 회복 · 상태 이상 해제 · 스킬 교체 가능</p>
     <div class="slots" style="grid-template-columns: repeat(${n}, 1fr)">${slots}</div>
     <div class="rest-list">${list || "<p>배운 스킬이 없어요.</p>"}</div>`;
 }
@@ -5854,7 +5858,7 @@ function dungeonClear() {
   if (!afk && !capped) {
     state.ctickets++; if (!run.zone.w2) state.dgTix.n++;
     fx(W / 2, H / 2 + 12, "캐릭터 뽑기권 +1", "#ffd24a", 15, 20, 2.2);
-  } else fx(W / 2, H / 2 + 12, afk ? "가만히 둔 클리어는 뽑기권 없음" : `오늘 던전 뽑기권은 다 받았어요 (${DG1_TICKET_DAY}장)`, "#c9b8a6", 13, 20, 2.2);
+  } else fx(W / 2, H / 2 + 12, afk ? "방치 클리어: 뽑기권 없음" : `오늘 던전 뽑기권 소진 (${DG1_TICKET_DAY}장)`, "#c9b8a6", 13, 20, 2.2);
   fx(W / 2, H / 2 - 70, "던전 클리어!", "#ffd24a", 26, 20, 2.2);
   fx(W / 2, H / 2 - 38, "+" + won(P.gold), "#f0c35a", 18, 20, 2.2);
   fx(W / 2, H / 2 - 14, `${matName("star")} +${P.mats.star} · 룬석 +${P.runes}`, "#ffc6f0", 15, 20, 2.2);
@@ -5894,8 +5898,8 @@ function hit(m, mult, from = run.p) {   // from이 null이면 위에서 떨어�
     }
   }
   if (m.final && awakeOpen() && !run.awakeHit) return;   // 아르케 마지막 한 줄: 검 각성으로만
-  if (run.chal?.def.noFake && m.kind === "mqFake") return chalFail("가짜 여왕을 때렸어요");
-  if (run.chal?.def.onlyFairy && m.kind !== "mTreasure") return chalFail("다른 몹을 때렸어요");
+  if (run.chal?.def.noFake && m.kind === "mqFake") return chalFail("가짜 여왕 공격");
+  if (run.chal?.def.onlyFairy && m.kind !== "mTreasure") return chalFail("다른 몹 공격");
   if (m.kind === "mqFake") {   // 거울 여왕의 가짜: 때리면 깨지며 나를 향해 파편
     m.dead = true; ring(m.x, m.y, 36, "#ffffff"); fx(m.x, m.y - 34, "가짜! 쨍그랑", "#e6f2ff", 14); sfx("shield");
     const a = Math.atan2(run.p.y - m.y, run.p.x - m.x);
@@ -5913,7 +5917,7 @@ function hit(m, mult, from = run.p) {   // from이 null이면 위에서 떨어�
   }
   if (m.mode === "reflect") {   // 거울 반사: 피해가 크게 줄고, 직접 때리면 피해가 돌아옴
     mult *= 0.25;
-    if (from === run.p && run.chal?.def.noReflect) return chalFail("반사 피해를 받았어요");
+    if (from === run.p && run.chal?.def.noReflect) return chalFail("반사 피해");
     if (from === run.p && run.time - (m.reflAt ?? -9) > 0.35) { m.reflAt = run.time; hitBy(m, m.dmg * 1.1); fx(run.p.x, run.p.y - 30, "반사!", "#cfe8ff", 13); }
   }
   if (run.chal?.def.bossHits && m.boss) {   // 극악 도전(버섯왕·기사단장·거울 여왕·별을 삼킨 자 진): 보스는 정해진 횟수로 잡힘 (기본 공격 50번, 스킬 한 번은 절반, 반사·방패 중에는 적게)
@@ -6719,7 +6723,7 @@ function bossAI(m, ax, ay, slow, dt) {
       m.timer = 4;
       m.tick = 0.5;
       m.drainDmg = 0;
-      fx(m.x, m.y - m.r - 26, "영혼 흡수! 공격해서 막으세요", "#9fe3ff", 14);
+      fx(m.x, m.y - m.r - 26, "공격해서 막아라!", "#9fe3ff", 14);
     } else if (move === "bind") { m.mode = "bindCast"; m.timer = 0.3; }
     else if (move === "club") { m.mode = "rush"; m.timer = 0.8; }
     else if (move === "chain") { m.mode = "chainWind"; m.timer = 0.45; }
@@ -6741,7 +6745,7 @@ function bossAI(m, ax, ay, slow, dt) {
       m.mode = "guard";
       m.timer = 2.6;
       m.face = m.dir;
-      fx(m.x, m.y - m.r - 30, "방패! 뒤를 노리세요", "#c0d0ff", 14);
+      fx(m.x, m.y - m.r - 30, "뒤를 노려라!", "#c0d0ff", 14);
     } else if (move === "breathPrep") { m.mode = "breathPrep"; m.timer = 0.6; }
     else if (move === "frostPrep") { m.mode = "frostPrep"; m.timer = 0.65; m.exposure = 0; m.froze = false; }
     else if (move === "icicles") {
@@ -8269,7 +8273,7 @@ const TRUE_PHASES = [
   ["meteor", "fissure", "blackhole", "heatwave", "orbs", "nova", "invert"],
   ["constellation", "nova", "invert", "blackhole", "starfall", "meteor", "nova"],
 ];
-const TRUE_STAGE_TEXT = ["2단계: 별자리가 깨어난다", "3단계: 하늘이 뒤집힌다", "최후: 우주가 무너진다"];
+const TRUE_STAGE_TEXT = ["2단계", "3단계", "최후"];
 const W2_PATTERNS = {
   sandWorm: ["burrow", "charge", "tornado", "spit", "quicksand", "spit", "tornado"],   // 땅속 기술 2/7
   crystalQueen: ["prism", "sweep", "rain", "prison", "clones", "shards"],
@@ -8342,19 +8346,19 @@ function w2BossAI(m, dt) {
         m.mode = "howl"; m.timer = 1.4; m.ghost = 1.4; w.beams = []; w.sweep = null; w.hands = null;
         ring(m.x, m.y, 140, "#ffe9a8"); ring(m.x, m.y, 90, "#ff9fe0"); sfx("bossIn"); run.quake = 0.5;
         fx(m.x, m.y - m.r - 24, TRUE_STAGE_TEXT[st - 1], "#ffe9a8", 16);
-        if (st === 3) { w.collapse = { r: 330, tick: 0, owner: m }; fx(W / 2, H / 2, "우주 붕괴! 가운데로", "#ff9fe0", 20); }
+        if (st === 3) { w.collapse = { r: 330, tick: 0, owner: m }; fx(W / 2, H / 2, "가운데로!", "#ff9fe0", 20); }
         return;
       }
       m.mode = "howl"; m.timer = 1.2; m.ghost = 1.2; w.beams = []; w.sweep = null; w.hands = null;
       ring(m.x, m.y, 120, "#ff9fe0"); ring(m.x, m.y, 80, "#ffffff"); sfx("bossIn"); run.quake = 0.4;
-      fx(m.x, m.y - m.r - 24, st === 1 ? "2단계: 하늘과 시간을 삼킨다" : "3단계: 모든 것을 삼킨다", "#ff9fe0", 16);
+      fx(m.x, m.y - m.r - 24, st === 1 ? "2단계" : "3단계", "#ff9fe0", 16);
       return;
     }
     if (m.ghost > 0 && m.mode === "howl") { m.ghost -= dt; if (m.ghost <= 0) m.ghost = 0; }
   }
   if (!m.enraged && m.hp < m.max * 0.5) {
     m.enraged = true;
-    fx(m.x, m.y - m.r - 20, "분노! 패턴이 강해집니다", "#ff5f56", 17);
+    fx(m.x, m.y - m.r - 20, "분노!", "#ff5f56", 17);
     sfx("bossIn");
     if (m.kind === "sandWorm") { w.sand = 5; fx(W / 2, 120, "모래 폭풍!", "#e8c98a", 18); }
   }
@@ -8403,7 +8407,7 @@ function w2BossAI(m, dt) {
       }
       for (let k = 0; k < 8; k++) w2Shot(m, k / 8 * Math.PI * 2, 170, m.dmg * 0.35, "#e8c98a");
       if (--m.ambush > 0) { m.mode = "under"; m.timer = 0.8; }
-      else { m.ghost = 0; m.mode = "howl"; m.timer = 1.2; fx(m.x, m.y - m.r - 14, "헐떡…", "#e8c98a", 13); }   // 튀어나온 뒤 잠깐 멈춰 때릴 틈
+      else { m.ghost = 0; m.mode = "howl"; m.timer = 1.2; fx(m.x, m.y - m.r - 14, "빈틈!", "#e8c98a", 13); }   // 튀어나온 뒤 잠깐 멈춰 때릴 틈
       return;
     }
     case "charge": {
@@ -8414,7 +8418,7 @@ function w2BossAI(m, dt) {
       if (m.timer <= 0) {
         if (m.chgNext) { m.chg = m.chgNext; m.chgNext = null; m.timer = m.chg.dur; return; }
         m.x = clamp(m.x, m.r + 10, W - m.r - 10); m.y = clamp(m.y, m.r + 10, H - m.r - 10); m.ghost = 0;
-        ring(m.x, m.y, 60, "#e8c98a"); m.mode = "howl"; m.timer = 1.2; fx(m.x, m.y - m.r - 14, "헐떡…", "#e8c98a", 13);
+        ring(m.x, m.y, 60, "#e8c98a"); m.mode = "howl"; m.timer = 1.2; fx(m.x, m.y - m.r - 14, "빈틈!", "#e8c98a", 13);
       }
       return;
     }
@@ -8628,7 +8632,7 @@ const W2_START = {
     m.mode = "prisonCast"; m.timer = 1.15;
     w.prisons = [{ x: p.x, y: p.y, r: 95, t: 1.15, max: 1.15 }];
     if (E) w.prisons.push({ x: clamp(p.x + (Math.random() < 0.5 ? -1 : 1) * 150, 60, W - 60), y: p.y, r: 95, t: 1.15, max: 1.15 });
-    fx(p.x, p.y - 40, "수정 감옥! 원 밖으로", "#d6a8ff", 14);
+    fx(p.x, p.y - 40, "원 밖으로!", "#d6a8ff", 14);
   },
   clones(m, p, w, toP, E) {
     m.mode = "howl"; m.timer = 0.7;
@@ -8672,7 +8676,7 @@ const W2_START = {
     const one = () => w.waves.push({ y: 40, gap: 50 + Math.random() * (W - 100), gw: 96, dmg: m.dmg * 1.1, hit: false, warn: 0.8, owner: m });
     one();
     if (E) w2Later(1.3, () => !m.dead && one());
-    fx(m.x, m.y + m.r + 10, "해일! 틈으로 피하세요", "#9fe3ff", 15);
+    fx(m.x, m.y + m.r + 10, "틈으로!", "#9fe3ff", 15);
   },
   ink(m, p, w, toP, E) {
     m.mode = "howl"; m.timer = 0.5;
@@ -8702,7 +8706,7 @@ const W2_START = {
     m.mode = "howl"; m.timer = 0.4;
     w.aura = { owner: m, r: E ? 150 : 125, t: 4.5, dps: m.dmg * 0.35 };
     m.speed = m.baseSpeed * 1.45;
-    fx(m.x, m.y - m.r - 20, "독 안개! 멀어지세요", "#9be05a", 15);
+    fx(m.x, m.y - m.r - 20, "멀어져라!", "#9be05a", 15);
   },
   sprouts(m, p, w, toP, E) {
     m.mode = "howl"; m.timer = 0.6;
@@ -8738,7 +8742,7 @@ const W2_START = {
     for (let k = 0; k < n; k++) w2Boom(p.x + (Math.random() - 0.5) * 260, p.y + (Math.random() - 0.5) * 260, 46, 1.2 + k * 0.05, m.dmg * 0.7, "255,243,208", m, "knock");
     w2Boom(p.x, p.y, 46, 1.2, m.dmg * 0.7, "255,243,208", m, "knock");
   },
-  screech(m, p, w, toP, E) { m.mode = "screechCast"; m.timer = E ? 0.6 : 0.8; fx(m.x, m.y - m.r - 20, "괴성! 멀어지세요", "#fff3d0", 15); },
+  screech(m, p, w, toP, E) { m.mode = "screechCast"; m.timer = E ? 0.6 : 0.8; fx(m.x, m.y - m.r - 20, "멀어져라!", "#fff3d0", 15); },
   // ── 시간의 기사 ──
   slowField(m, p, w, toP, E) {
     m.mode = "howl"; m.timer = 0.5;
@@ -8825,7 +8829,7 @@ const W2_START = {
   stomp(m, p, w, toP, E) {
     m.mode = "howl"; m.timer = 1.2;
     w2Boom(m.x, m.y, E ? 170 : 145, 1.0, m.dmg * 1.2, "255,110,40", m, "knock", "fire");
-    fx(m.x, m.y - m.r - 20, "발 구르기! 멀어지세요", "#ff8a3d", 15);
+    fx(m.x, m.y - m.r - 20, "멀어져라!", "#ff8a3d", 15);
   },
   magmaWave(m, p, w, toP, E) {
     m.mode = "howl"; m.timer = 1.2;
@@ -8838,7 +8842,7 @@ const W2_START = {
     m.mode = "howl"; m.timer = 2.4;
     w.safe = { t: 2.2, max: 2.2, dmg: m.dmg * 1.5, owner: m,
       zones: [0, 1].map(() => ({ x: 70 + Math.random() * (W - 140), y: 190 + Math.random() * (H - 260), r: 55 })) };
-    fx(W / 2, 150, "열파! 파란 원 안으로", "#8fd8ff", 18); sfx("bossIn");
+    fx(W / 2, 150, "파란 원 안으로!", "#8fd8ff", 18); sfx("bossIn");
   },
   // ── 별을 삼킨 자 ──
   starfall(m, p, w, toP, E) {
@@ -8854,19 +8858,19 @@ const W2_START = {
     const pts = [0, 1, 2, 3, 4].map(k => [p.x + Math.cos(a0 + k * Math.PI * 2 / 5) * R, p.y + Math.sin(a0 + k * Math.PI * 2 / 5) * R]);
     const order = [0, 2, 4, 1, 3, 0];
     for (let i = 0; i < 5; i++) w2Lane([...pts[order[i]], ...pts[order[i + 1]]], 30, 0.9 + i * (E ? 0.1 : 0.16), m.dmg * 0.8, m, "star");
-    fx(p.x, p.y - 50, "별자리! 별 안쪽 오각형이 안전", "#ffe9a8", 14); sfx("learn");
+    fx(p.x, p.y - 50, "별 안쪽으로!", "#ffe9a8", 14); sfx("learn");
   },
   // 초신성: 온 화면이 터진다. 떠다니는 중성자별 두 개 곁에만 숨을 수 있다
   nova(m, p, w, toP, E) {
     m.mode = "nova"; m.timer = E ? 2.2 : 2.6;
     w.nova = { t: m.timer, max: m.timer, owner: m, orbs: [0, 1].map(() => ({ x: 70 + Math.random() * (W - 140), y: 170 + Math.random() * (H - 240), vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 70, r: 52 })) };
-    fx(W / 2, 150, "초신성! 빛나는 별 곁으로", "#ffe9a8", 18); sfx("bossIn");
+    fx(W / 2, 150, "빛나는 별 곁으로!", "#ffe9a8", 18); sfx("bossIn");
   },
   // 중력 반전: 잠깐 동안 조작이 반대로
   invert(m, p, w, toP, E) {
     m.mode = "howl"; m.timer = 0.7;
     p.invertT = (E ? 3.5 : 2.8) * ccMul();
-    ring(p.x, p.y, 40, "#b8a8ff"); fx(p.x, p.y - 36, "중력 반전! 조작이 반대로", "#b8a8ff", 15); sfx("stun");
+    ring(p.x, p.y, 40, "#b8a8ff"); fx(p.x, p.y - 36, "조작 반전!", "#b8a8ff", 15); sfx("stun");
     w2Shot(m, toP(), 220, m.dmg * 0.5, "#ffe9a8"); w2Shot(m, toP() + 0.25, 220, m.dmg * 0.5, "#ffe9a8"); w2Shot(m, toP() - 0.25, 220, m.dmg * 0.5, "#ffe9a8");
   },
   blackhole(m, p, w, toP, E) { m.mode = "blackhole"; m.timer = 3; m.spinCd = 0; m.spinA = 0; fx(m.x, m.y - m.r - 20, "블랙홀! 버티세요", "#e8e0ff", 16); sfx("whirl"); },
@@ -8912,7 +8916,7 @@ const W2AI = {
       const a = Math.random() * Math.PI * 2;
       m.x = clamp(run.p.x + Math.cos(a) * 140, 30, W - 30); m.y = clamp(run.p.y + Math.sin(a) * 140, 30, H - 30);
       m.rest = 1.2; m.shootCd = Math.max(m.shootCd, 1.2); sfx("dash");
-      fx(m.x, m.y - m.r - 10, "헉헉", "#e8c98a", 11);
+      fx(m.x, m.y - m.r - 10, "빈틈!", "#e8c98a", 11);
     }
     if (m.shootCd <= 0 && d < 300) {
       m.shootCd = 2.8;
@@ -9112,25 +9116,25 @@ const W3_TYPES = {
 const W3_STAGES = {
   1: [
     { type: "kill", name: "은빛 오솔길", need: 14, alive: 5, pool: ["mSprite", "mSprite", "mWolf"], pre: 4, par: 13, limit: 18,
-      desc: "숲에 들어서자 거울 정령들이 내 움직임을 거꾸로 따라 해요." },
+      desc: "거울 정령: 내 움직임을 반대로 따라함" },
     { type: "survive", name: "깨진 거울 연못", dur: 45, alive: 7, pool: ["mSprite", "mWolf", "mArcher"], par: 45,
-      desc: "사방에서 몰려와요. 45초 동안 버티세요." },
+      desc: "" },
     { type: "defend", name: "수정 등불 지키기", dur: 45, alive: 6, pool: ["mSprite", "mWolf", "mSprite"], par: 45,
-      desc: "가운데 수정 등불이 꺼지지 않게 지키세요. 정령은 등불을 노려요." },
+      desc: "정령은 등불을 노림" },
     { type: "escape", name: "거울 미로 탈출", pool: ["mShade", "mSprite", "mWolf"], pre: 7, par: 41, limit: 45, maze: true,
-      desc: "거울벽으로 막힌 진짜 미로. 45초 안에 표식 5개를 차례로 5초씩 밟아 켜면 위쪽 출구가 열려요. 가운데 통로의 거울문은 2.5초마다 번갈아 닫혀요." },
+      desc: "표식 5개(각 5초) → 위쪽 출구 · 가운데 거울문 2.5초마다 개폐" },
     { type: "boss", name: "거울 기사", boss: "mirrorKnight", par: 60,
-      desc: "숲을 지키는 거울 기사. 반사 상태일 때 때리면 피해가 돌아와요." },
+      desc: "반사 중 공격 금지" },
     { type: "elite", name: "수정 수문장", elites: ["mGuard", "mGuard"], pool: ["mArcher", "mSprite"], alive: 3, par: 60,
-      desc: "정예 방패병 둘. 방패 쪽 공격은 거의 막히니 뒤로 돌아가세요." },
+      desc: "방패 정면 공격 무효 → 뒤를 노려라" },
     { type: "hunt", name: "거울 요정 쫓기", limit: 30, fairyHp: 1.5, pool: ["mWolf", "mArcher"], alive: 3, par: 25,
-      desc: "보물을 든 거울 요정이 도망쳐요. 40초 안에 잡으세요." },
+      desc: "" },
     { type: "waves", name: "세 겹의 거울", waves: [["mSprite", "mSprite", "mWolf", "mWolf"], ["mArcher", "mArcher", "mGuard", "mSprite", "mSprite"], ["mShade", "mShade", "mWolf", "mGuard", "mArcher", "mArcher"]], par: 70,
-      desc: "몹 무리가 세 번 몰려와요." },
+      desc: "" },
     { type: "kill", name: "그림자 덤불", need: 22, alive: 6, pool: ["mShade", "mGuard", "mArcher", "mWolf", "mSprite"], pre: 6, par: 27, limit: 32,
-      desc: "매복자와 방패병이 섞인 깊은 숲. 32초 안에 22마리를 처치하세요." },
+      desc: "" },
     { type: "boss", name: "거울 여왕", boss: "mirrorQueen", par: 110,
-      desc: "거울의 숲의 주인. 반사, 거울 정령 소환, 프리즘 광선, 거울 순간이동을 써요." },
+      desc: "반사 중 공격 금지" },
   ],
 };
 const W3_MOB = {   // hp: 장 상한 검 공격력의 배수, dmg: 기준 체력의 비율
@@ -9368,7 +9372,7 @@ Object.assign(W2_START, {
     m.mode = "howl"; m.timer = 0.6; const n = E ? 14 : 10, off = Math.random();
     for (let k = 0; k < n; k++) w2Shot(m, off + k / n * Math.PI * 2, 200, m.dmg * 0.6, "#cfe8ff");
   },
-  kReflect(m, p, w, toP, E) { m.mode = "reflect"; m.timer = E ? 3 : 2.2; fx(m.x, m.y - m.r - 18, "반사! 공격을 멈추세요", "#cfe8ff", 15); sfx("shield"); },
+  kReflect(m, p, w, toP, E) { m.mode = "reflect"; m.timer = E ? 3 : 2.2; fx(m.x, m.y - m.r - 18, "공격 중지!", "#cfe8ff", 15); sfx("shield"); },
   kDash(m, p, w, toP, E) { m.mode = "kDashAim"; m.timer = 0.6; m.dashA = toP(); },
   qCage(m, p, w, toP, E) {   // 거울 감옥: 나를 둘러싼 거울 조각이 한쪽 틈만 남기고 터지고, 이어서 가운데가 깨짐
     m.mode = "howl"; m.timer = 1.2;
@@ -9379,7 +9383,7 @@ Object.assign(W2_START, {
     }
     w2Boom(p.x, p.y, 70, 1.6, m.dmg * 1.4, "255,255,255", m, "slow");
     if (E) w2Later(1.7, () => !m.dead && W2_START.qCage(m, run.p, w, toP, false));
-    fx(p.x, p.y - 44, "거울 감옥! 틈으로 빠져나가세요", "#e6f2ff", 14);
+    fx(p.x, p.y - 44, "틈으로 탈출!", "#e6f2ff", 14);
   },
   qRicochet(m, p, w, toP, E) {   // 반사 광선: 벽에 튕기며 꺾이는 광선 (예고선 위를 피하기)
     m.mode = "howl"; m.timer = 1.3;
@@ -9399,9 +9403,9 @@ Object.assign(W2_START, {
     m.lastTp = run.time;
     for (let k = 1; k <= (E ? 2 : 1); k++) { const f = w3MakeMob("mqFake", spots[k][0], spots[k][1]); f.life = E ? 7 : 6; f.cd = 0.9; f.dmg = m.dmg; }
     m.fakeCd = 0.9; m.fakeT = E ? 7 : 6;
-    fx(W / 2, H / 2 - 60, "진짜 여왕을 찾으세요 (그림자가 있어요)", "#e6f2ff", 16); sfx("shield");
+    fx(W / 2, H / 2 - 60, "그림자 있는 쪽이 진짜!", "#e6f2ff", 16); sfx("shield");
   },
-  qReflect(m, p, w, toP, E) { m.mode = "reflect"; m.timer = E ? 3.5 : 2.6; fx(m.x, m.y - m.r - 18, "거울 반사! 공격을 멈추세요", "#cfe8ff", 15); sfx("shield"); },
+  qReflect(m, p, w, toP, E) { m.mode = "reflect"; m.timer = E ? 3.5 : 2.6; fx(m.x, m.y - m.r - 18, "공격 중지!", "#cfe8ff", 15); sfx("shield"); },
   qSprites(m, p, w, toP, E) {
     m.mode = "howl"; m.timer = 0.7;
     if (w3Alive(o => o.kind === "mSprite").length < 6) for (let k = 0; k < (E ? 4 : 3); k++) w3Spawn("mSprite");
@@ -9505,7 +9509,7 @@ function stageStep(dt) {
     case "kill":
       if (S.spawned + (d.pre || 0) < d.need && spawnTick(d.alive, 1.0)) { w3Spawn(w3PickPool(d)); S.spawned++; }
       if (S.kills >= d.need) return stageClear();
-      if (S.t >= killLimit(d)) return stageFail("시간 안에 다 처치하지 못했어요");
+      if (S.t >= killLimit(d)) return stageFail("시간 초과");
       break;
     case "survive":   // 버티기: 몹 수 제한 없이 계속 몰려옴
       if (spawnTick(Infinity, Math.max(0.6, 1.4 - S.t / 40))) w3Spawn(w3PickPool(d));
@@ -9515,7 +9519,7 @@ function stageStep(dt) {
       if (spawnTick(d.alive, 1.4)) w3Spawn(w3PickPool(d));
       const c = S.crystal;
       for (const m of r.mobs) if (!m.dead && !m.hide && m.contact !== false && Math.hypot(m.x - c.x, m.y - c.y) < m.r + c.r + 8) c.hp -= dt * 0.15 * (m.elite ? 2 : 1);
-      if (c.hp <= 0) return stageFail("수정 등불이 꺼졌어요");
+      if (c.hp <= 0) return stageFail("등불 꺼짐");
       if (S.t >= d.dur) return stageClear();
       break;
     }
@@ -9531,11 +9535,11 @@ function stageStep(dt) {
       if (g && Math.hypot(p.x - g.x, p.y - g.y) < (d.maze ? 40 : 30)) S.hold += dt; else S.hold = Math.max(0, S.hold - dt * (d.maze ? 1 : 2));
       if (g && S.hold >= holdNeed) {   // 표식 위에서 버텨야 켜짐 (미로 5초)
         S.gate++; S.hold = 0; ring(g.x, g.y, 40, "#cfe8ff"); sfx("gem");
-        if (S.gate >= S.gates.length) { S.exit.open = true; fx(W / 2, H / 2 - 60, "출구가 열렸어요!", "#cfe8ff", 18); }
+        if (S.gate >= S.gates.length) { S.exit.open = true; fx(W / 2, H / 2 - 60, "출구 열림!", "#cfe8ff", 18); }
         else fx(g.x, g.y - 30, `표식 ${S.gate}/${S.gates.length}`, "#cfe8ff", 14);
       }
       if (S.exit.open && Math.hypot(p.x - S.exit.x, p.y - S.exit.y) < S.exit.r) return stageClear();
-      if (d.limit && S.t >= d.limit) return stageFail("시간이 다 됐어요");
+      if (d.limit && S.t >= d.limit) return stageFail("시간 초과");
       break;
     }
     case "elite":
@@ -9545,7 +9549,7 @@ function stageStep(dt) {
     case "hunt":
       if (spawnTick(d.alive, 2.5)) w3Spawn(w3PickPool(d));
       if (S.treasure.dead) return stageClear();
-      if (S.t >= d.limit) return stageFail(`${S.treasure.name}이 도망쳤어요`);
+      if (S.t >= d.limit) return stageFail(`${S.treasure.name} 놓침`);
       break;
     case "waves":
       if (!w3Alive().length) {
@@ -9800,7 +9804,7 @@ for (const k of ["mSprite", "mTreasure", "mirrorQueen", "mqFake"]) UPRIGHT.add(k
 
 // ── 월드 3 화면 ──
 function w3View() {
-  if (!w3Open()) return `<div class="zone w2lock"><h3>월드 3: 무너진 차원</h3><p><b>별의 던전</b>을 클리어하면 열려요.</p><p>스테이지 50개, 상한 동기화, 새 보스와 검 +150까지의 강화가 기다려요. (이번에는 1장 거울의 숲까지)</p></div>`;
+  if (!w3Open()) return `<div class="zone w2lock"><h3>월드 3: 무너진 차원</h3><p>해금 조건: <b>별의 던전</b> 클리어</p><p>스테이지 50개 · 상한 동기화 · 검 최대 +150</p></div>`;
   const ch = W3_CH[0], st = W3_STAGES[1], stars = w3ChStars(1);
   const nodes = st.map((d, i) => {
     const n = i + 1, best = w3Best(1, n), open = w3Unlocked(1, n), [ic] = W3_TYPES[d.type];
@@ -9817,10 +9821,10 @@ function w3View() {
     <div class="w3-map">${nodes}</div>
     <div class="w3-card ${sel.type === "boss" ? "boss" : ""}">
       <div class="w3-t"><span>${ic} ${tn}</span><b>1-${w3Sel} ${sel.name}</b>${best ? `<em>${"★".repeat(best)}${"☆".repeat(3 - best)}</em>` : ""}</div>
-      <p>${sel.desc}</p>
+      ${sel.desc ? `<p>${sel.desc}</p>` : ""}
       <ul><li>목표: ${goal}${w3NoRevive(sel) ? " · <b>부활 금지</b>" : ""}</li><li>★ 클리어 · ★ 체력 50% 이상 남기기 · ★ ${sel.par}초 안에</li>
         <li>${best ? "다시 깨기: 룬석 3 · 소울 5" : `첫 클리어: 별의 파편 ${15 + 5 * w3Sel} · 룬석 ${10 + 2 * w3Sel} · 강화석 8 · 소울 40${sel.type === "boss" ? " · 뽑기권 1" : ""}`}${sel.type === "boss" ? ` · 매번 ${matName(ch.mat)} 1~5개${w3Sel === 10 ? "(+2)" : ""} · 뽑기권 25%` : ""}</li></ul>
-      <button class="go" data-zone="w3:1:${w3Sel}" ${open ? "" : "disabled"}>${open ? "도전" : "앞 스테이지를 먼저 깨야 해요"}</button>
+      <button class="go" data-zone="w3:1:${w3Sel}" ${open ? "" : "disabled"}>${open ? "도전" : "해금 조건: 이전 스테이지 클리어"}</button>
     </div>`;
 }
 
@@ -9831,28 +9835,28 @@ W3_CH.push(
   { n: 3, name: "붉은 달의 정원", bg: "#2a1018", theme: "rose", cap: { sword: 140, armor: 14, char: 8 }, mat: "rose", color: "#ff8fb8", dmgMul: 1.5 },   // v185: 2장과 비슷한 비율로
 );
 W3_STAGES[2] = [
-  { type: "kill", name: "구름 다리", need: 16, alive: 5, pool: ["sHawk", "sArcher", "sLancer"], pre: 4, par: 15, limit: 20, desc: "구름 위 다리. 발판이 금 가면 곧 무너져요. 창기병은 내가 갈 길을 막아서요." },
-  { type: "escape", name: "무너지는 회랑", pool: ["sHawk", "sLancer"], pre: 7, par: 41, limit: 45, maze: true, desc: "세로로 꺾이는 구름벽 미로. 45초 안에 표식 5개(각 5초)를 켜고 오른쪽 위 출구로. 무너지는 발판에 빠지면 추락해요." },
-  { type: "waves", name: "바람의 탑", waves: [["sHawk", "sHawk", "sArcher", "sLancer"], ["sMage", "sMage", "sLancer", "sArcher", "sHawk"], ["sPriest", "sLancer", "sLancer", "sMage", "sArcher", "sHawk"]], par: 70, desc: "세 번 몰려와요. 사제가 있으면 먼저 잡으세요." },
-  { type: "defend", name: "깃발 지키기", dur: 50, alive: 5, pool: ["sHawk", "sLancer", "sMage"], par: 50, desc: "천공성의 깃발(수정)을 50초 동안 지키세요." },
-  { type: "boss", name: "천공 수호병", boss: "skyGolem", par: 70, desc: "떨어지면 즉사! 돌로 된 거대한 수호병. 발판을 무너뜨리고 바람을 일으켜요." },
-  { type: "hunt", name: "구름 요정 쫓기", limit: 30, fairyHp: 1.6, pool: ["sHawk", "sArcher"], alive: 3, par: 25, desc: "보물을 든 요정이 무너지는 발판 위로 도망쳐요." },
-  { type: "elite", name: "근위대", elites: ["sLancer", "sLancer"], eliteHp: 4, eliteDmg: 0.5, pool: ["sPriest", "sArcher"], alive: 3, par: 60, desc: "정예 창기병 둘과 그들을 치유하는 사제. 사제부터 노리세요." },
-  { type: "survive", name: "폭풍의 옥상", dur: 55, alive: 8, pool: ["sHawk", "sMage", "sArcher", "sLancer"], par: 55, desc: "폭풍 속에서 55초 버티세요." },
-  { type: "kill", name: "하늘 사제단", need: 24, alive: 6, pool: ["sPriest", "sLancer", "sMage", "sArcher", "sHawk"], pre: 6, par: 25, limit: 30, desc: "치유하는 사제단과 호위대. 30초 안에 24마리 처치." },
-  { type: "boss", name: "천공의 기사단장", boss: "skyCaptain", par: 95, desc: "떨어지면 즉사! 창 돌격으로 멀리 날려 버리고, 도약 내려찍기(1초 뒤 착지 자리 붕괴), 폭풍과 발판 붕괴로 몰아붙여요. 가장자리로 날아가면 추락해요." },
+  { type: "kill", name: "구름 다리", need: 16, alive: 5, pool: ["sHawk", "sArcher", "sLancer"], pre: 4, par: 15, limit: 20, desc: "금 간 발판은 곧 붕괴" },
+  { type: "escape", name: "무너지는 회랑", pool: ["sHawk", "sLancer"], pre: 7, par: 41, limit: 45, maze: true, desc: "표식 5개(각 5초) → 오른쪽 위 출구 · 무너진 발판에 빠지면 추락" },
+  { type: "waves", name: "바람의 탑", waves: [["sHawk", "sHawk", "sArcher", "sLancer"], ["sMage", "sMage", "sLancer", "sArcher", "sHawk"], ["sPriest", "sLancer", "sLancer", "sMage", "sArcher", "sHawk"]], par: 70, desc: "사제 우선 처치" },
+  { type: "defend", name: "깃발 지키기", dur: 50, alive: 5, pool: ["sHawk", "sLancer", "sMage"], par: 50, desc: "" },
+  { type: "boss", name: "천공 수호병", boss: "skyGolem", par: 70, desc: "추락 시 즉사" },
+  { type: "hunt", name: "구름 요정 쫓기", limit: 30, fairyHp: 1.6, pool: ["sHawk", "sArcher"], alive: 3, par: 25, desc: "" },
+  { type: "elite", name: "근위대", elites: ["sLancer", "sLancer"], eliteHp: 4, eliteDmg: 0.5, pool: ["sPriest", "sArcher"], alive: 3, par: 60, desc: "사제 우선 처치" },
+  { type: "survive", name: "폭풍의 옥상", dur: 55, alive: 8, pool: ["sHawk", "sMage", "sArcher", "sLancer"], par: 55, desc: "" },
+  { type: "kill", name: "하늘 사제단", need: 24, alive: 6, pool: ["sPriest", "sLancer", "sMage", "sArcher", "sHawk"], pre: 6, par: 25, limit: 30, desc: "" },
+  { type: "boss", name: "천공의 기사단장", boss: "skyCaptain", par: 95, desc: "추락 시 즉사 · 도약 착지 자리 1초 뒤 붕괴" },
 ];
 W3_STAGES[3] = [
-  { type: "kill", name: "장미 울타리", need: 18, alive: 5, pool: ["rButterfly", "rMaid", "rVine"], pre: 4, par: 18, limit: 23, desc: "매혹 나비에 닿으면 잠깐 끌려가요. 덩굴은 잡으면 둘로 갈라져요." },
-  { type: "survive", name: "나비 떼", dur: 50, alive: 8, pool: ["rButterfly", "rButterfly", "rMaid"], par: 50, desc: "나비 떼 속에서 50초 버티세요. 매혹은 화면을 연타하면 빨리 풀려요." },
-  { type: "defend", name: "달빛 분수 지키기", dur: 50, alive: 6, pool: ["rVine", "rMaid", "rButterfly"], par: 50, desc: "달빛 분수(수정)를 지키세요." },
-  { type: "hunt", name: "장미 도둑", limit: 30, fairyHp: 1.7, pool: ["rMaid", "rImp"], alive: 3, par: 25, desc: "보물을 든 요정을 잡으세요. 도깨비불은 도망치며 회복해요." },
-  { type: "boss", name: "장미 기사", boss: "roseKnight", par: 75, desc: "가시 장미를 깔고 하트 탄으로 매혹해요." },
-  { type: "waves", name: "가시 미로", waves: [["rVine", "rVine", "rMaid", "rButterfly"], ["rGolem", "rImp", "rImp", "rButterfly", "rButterfly"], ["rGolem", "rVine", "rVine", "rMaid", "rMaid", "rImp"]], par: 75, desc: "세 번 몰려와요." },
-  { type: "escape", name: "붉은 정원 탈출", pool: ["rVine", "rButterfly"], pre: 7, par: 38, limit: 42, maze: true, desc: "가운데로 감겨 들어가는 장미 덩굴 미로. 42초 안에 표식 5개를 켜고 한가운데 출구로." },
-  { type: "elite", name: "정원지기", elites: ["rGolem", "rGolem"], pool: ["rImp", "rButterfly"], alive: 3, par: 65, desc: "정예 장미 골렘 둘. 방패 뒤로 돌아가세요." },
-  { type: "kill", name: "달의 연회", need: 26, alive: 7, pool: ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], pre: 6, par: 28, limit: 33, desc: "정원의 모든 것이 모인 연회. 33초 안에 26마리 처치." },
-  { type: "boss", name: "서큐버스 릴리스", boss: "lilith", par: 110, desc: "붉은 달의 정원의 주인. 매혹 입맞춤, 가시 장미, 환영 분신, 박쥐 떼. 분노하면 붉은 달 — 기둥 뒤에 숨어야 해요." },
+  { type: "kill", name: "장미 울타리", need: 18, alive: 5, pool: ["rButterfly", "rMaid", "rVine"], pre: 4, par: 18, limit: 23, desc: "매혹 나비: 닿으면 끌려감 · 덩굴: 처치 시 분열" },
+  { type: "survive", name: "나비 떼", dur: 50, alive: 8, pool: ["rButterfly", "rButterfly", "rMaid"], par: 50, desc: "매혹: 화면 연타로 해제" },
+  { type: "defend", name: "달빛 분수 지키기", dur: 50, alive: 6, pool: ["rVine", "rMaid", "rButterfly"], par: 50, desc: "" },
+  { type: "hunt", name: "장미 도둑", limit: 30, fairyHp: 1.7, pool: ["rMaid", "rImp"], alive: 3, par: 25, desc: "도깨비불: 도망치며 회복" },
+  { type: "boss", name: "장미 기사", boss: "roseKnight", par: 75, desc: "하트 탄: 매혹" },
+  { type: "waves", name: "가시 미로", waves: [["rVine", "rVine", "rMaid", "rButterfly"], ["rGolem", "rImp", "rImp", "rButterfly", "rButterfly"], ["rGolem", "rVine", "rVine", "rMaid", "rMaid", "rImp"]], par: 75, desc: "" },
+  { type: "escape", name: "붉은 정원 탈출", pool: ["rVine", "rButterfly"], pre: 7, par: 38, limit: 42, maze: true, desc: "표식 5개 → 한가운데 출구" },
+  { type: "elite", name: "정원지기", elites: ["rGolem", "rGolem"], pool: ["rImp", "rButterfly"], alive: 3, par: 65, desc: "방패 정면 공격 무효 → 뒤를 노려라" },
+  { type: "kill", name: "달의 연회", need: 26, alive: 7, pool: ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], pre: 6, par: 28, limit: 33, desc: "" },
+  { type: "boss", name: "서큐버스 릴리스", boss: "lilith", par: 110, desc: "붉은 달(분노): 기둥 뒤에 숨어라" },
 ];
 Object.assign(W3_MOB, {
   sHawk: { name: "천공 매", color: "#e8f0ff", hp: 5, dmg: 0.13, speed: 120, r: 12, ai: "mWolf" },
@@ -9909,7 +9913,7 @@ function resetMark() { state.w3.mark = {}; commit(); }
 function markView() {
   const left = markPts() - markUsed();
   return `<div class="w3-mark"><div class="w3-mh"><b>차원 각인</b><span>남은 점수 ${left} / 별 ${markPts()}</span></div>
-    <p class="hint">월드 3 별 1개가 1점. 월드 3 안에서만 적용돼요. 윗줄을 2개 이상 배울 때마다 다음 줄이 열려요. 초기화는 무료.</p>
+    <p class="hint">별 1개 = 1점 · 월드 3에서만 적용 · 윗줄 2개마다 다음 줄 해금 · 초기화 무료</p>
     <div class="w3-mgrid">${MARKS.map((row, ti) => row.map((e, ci) => { const id = `${ti}${ci}`, has = state.w3.mark[id], can = !has && markCanTier(ti) && left >= MARK_COST[ti];
       return `<button class="w3-mk ${has ? "own" : can ? "open" : "lock"}" data-mark="${id}" ${has || !can ? "disabled" : ""}><span>${markTxt(e)}</span><small>${has ? "배움" : MARK_COST[ti] + "점"}</small></button>`; }).join("")).join("")}</div>
     <button data-markreset ${markUsed() ? "" : "disabled"}>각인 초기화</button></div>`;
@@ -9919,7 +9923,7 @@ function markView() {
 function charmPlayer(sec, src) {
   const p = run.p, res = 1 - Math.min(0.8, (run.mark?.charmRes || 0) / 100);
   sec *= ccMul() * res;
-  if (!(p.charmT > 0)) { fx(p.x, p.y - 36, "매혹! 연타해서 풀기", "#ff8fb8", 15); sfx("bind"); }
+  if (!(p.charmT > 0)) { fx(p.x, p.y - 36, "연타로 해제!", "#ff8fb8", 15); sfx("bind"); }
   p.charmT = Math.max(p.charmT || 0, sec);
   p.charmSrc = src;
 }
@@ -10073,10 +10077,10 @@ Object.assign(W2_START, {
     const spots = [[90, 180], [W - 90, 180], [W / 2, 260], [100, 420], [W - 100, 420]].sort(() => Math.random() - 0.5).slice(0, E ? 4 : 3);
     const real = spots.pop(); m.x = real[0]; m.y = real[1];
     for (const [x, y] of spots) { const dcy = w3MakeMob("lilithDecoy", x, y); dcy.decoy = true; dcy.life = 6; dcy.real = m; dcy.noLoot = true; }
-    fx(W / 2, 140, "환영! 그림자가 있는 쪽이 진짜", "#ff8fb8", 15);
+    fx(W / 2, 140, "그림자 있는 쪽이 진짜!", "#ff8fb8", 15);
   },
   bats(m, p, w, toP, E) { m.mode = "howl"; m.timer = 0.8; for (let k = 0; k < (E ? 14 : 10); k++) w2Later(k * 0.12, () => { if (m.dead) return; const [x, y] = w3Edge(), a = Math.atan2(run.p.y - y, run.p.x - x); run.shots.push({ x, y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, dmg: Math.round(m.dmg * 0.45), t: 3, ball: "#5a2040", owner: m }); }); fx(W / 2, 140, "박쥐 떼!", "#ff8fb8", 15); },
-  redmoon(m, p, w, toP, E) { if (!E) return W2_START.kiss(m, p, w, toP, E); m.mode = "redmoon"; m.timer = 2.4; fx(W / 2, 140, "붉은 달! 기둥 뒤로 숨으세요", "#ff5f8a", 18); sfx("bossIn"); },
+  redmoon(m, p, w, toP, E) { if (!E) return W2_START.kiss(m, p, w, toP, E); m.mode = "redmoon"; m.timer = 2.4; fx(W / 2, 140, "기둥 뒤에 숨어라!", "#ff5f8a", 18); sfx("bossIn"); },
 });
 // 보스 모드: 돌풍, 붉은 달 (기사단장 돌격은 kDash에서 넉백)
 const _w3BossMode = w3BossMode;
@@ -10216,7 +10220,7 @@ DRAW.rVineS = DRAW.rVine;
 
 // ── 월드 3 화면 (장 선택 · 차원 각인) ──
 w3View = function () {
-  if (!w3Open()) return `<div class="zone w2lock"><h3>월드 3: 무너진 차원</h3><p><b>별의 던전</b>을 클리어하면 열려요.</p><p>스테이지 형식, 상한 동기화, 새 보스와 검 +150까지의 강화가 기다려요. (5장 50스테이지)</p></div>`;
+  if (!w3Open()) return `<div class="zone w2lock"><h3>월드 3: 무너진 차원</h3><p>해금 조건: <b>별의 던전</b> 클리어</p><p>스테이지 50개 · 상한 동기화 · 검 최대 +150</p></div>`;
   if (!w3ChOpen(w3Ch)) w3Ch = 1;
   const ch = W3_CH[w3Ch - 1], st = W3_STAGES[w3Ch], stars = w3ChStars(w3Ch);
   if (w3Sel > st.length) w3Sel = 1;
@@ -10237,10 +10241,10 @@ w3View = function () {
     <div class="w3-map">${nodes}</div>
     <div class="w3-card ${sel.type === "boss" ? "boss" : ""}">
       <div class="w3-t"><span>${ic} ${tn}</span><b>${w3Ch}-${w3Sel} ${sel.name}</b>${best ? `<em>${"★".repeat(best)}${"☆".repeat(3 - best)}</em>` : ""}</div>
-      <p>${sel.desc}</p>
+      ${sel.desc ? `<p>${sel.desc}</p>` : ""}
       <ul><li>목표: ${goal}${w3NoRevive(sel) ? " · <b>부활 금지</b>" : ""}</li><li>★ 클리어 · ★ 체력 50% 이상 남기기 · ★ ${sel.par}초 안에</li>
         <li>${best ? "다시 깨기: 룬석 3 · 소울 5" : `첫 클리어: 별의 파편 ${w3FirstStar(w3Ch, w3Sel)} · 룬석 ${w3FirstRune(w3Ch, w3Sel)} · 강화석 8 · 소울 40${sel.type === "boss" ? " · 뽑기권 1" : ""}`}${sel.type === "boss" ? ` · 매번 ${matName(ch.mat)} 1~5개${w3Sel === 10 ? "(+2)" : ""} · 뽑기권 25%` : ""}</li></ul>
-      <button class="go" data-zone="w3:${w3Ch}:${w3Sel}" ${open ? "" : "disabled"}>${open ? "도전" : "앞 스테이지를 먼저 깨야 해요"}</button>
+      <button class="go" data-zone="w3:${w3Ch}:${w3Sel}" ${open ? "" : "disabled"}>${open ? "도전" : "해금 조건: 이전 스테이지 클리어"}</button>
       ${TEST && sel.boss === "arche" ? `<div class="arche-acts"><span>테스트: 막 골라 시작</span>${[1, 2, 3, 4, 5].map(n => `<button data-zone="w3:${w3Ch}:${w3Sel}" data-arche-act="${n}">${n}막</button>`).join("")}</div>` : ""}
     </div>`;
 };
@@ -10255,29 +10259,29 @@ W3_CH.push(
   { n: 5, name: "끝의 왕좌", bg: "#e8e0cc", theme: "void", cap: { sword: 150, armor: 20, char: 10 }, mat: "ink", color: "#f0d890", dmgMul: 1.5 },   // v196: 앞 장과 비슷한 비율로
 );
 W3_STAGES[4] = [
-  { type: "kill", name: "졸린 회랑", need: 18, alive: 5, pool: ["dSheep", "dFairy", "dSheep"], pre: 4, par: 22, limit: 27, desc: "맞으면 졸음이 쌓이고, 가득 차면 잠들어요. 계속 움직이면 졸음이 빨리 깨요." },
-  { type: "survive", name: "양 떼의 밤", dur: 50, alive: 8, pool: ["dSheep", "dSheep", "dFairy"], par: 50, desc: "꿈 양 떼가 몰려와요. 50초 버티기." },
-  { type: "hunt", name: "꿈꾸는 요정", limit: 30, fairyHp: 1.8, pool: ["dSheep", "dNightmare"], alive: 3, par: 25, desc: "보물을 든 요정을 잡으세요. 잠든 사이엔 악몽이 노려요." },
-  { type: "defend", name: "꿈의 등불", dur: 50, alive: 6, pool: ["dSheep", "dNightmare", "dFairy"], par: 50, desc: "꿈의 등불(수정)을 지키세요." },
-  { type: "boss", name: "꿈 수호 양", boss: "dreamRam", par: 75, desc: "거대한 꿈 양. 돌진과 자장가로 잠재우려 해요." },
-  { type: "escape", name: "꿈속 미로", pool: ["dNightmare", "dSheep"], pre: 7, par: 41, limit: 45, maze: true, desc: "거꾸로 뒤집힌 꿈의 미로, 거울문이 두 쌍. 45초 안에 표식 5개를 켜고 출구로. 잠들면 악몽이 다가와요." },
-  { type: "elite", name: "악몽 사냥꾼", elites: ["dNightmare", "dNightmare"], eliteHp: 4, eliteDmg: 0.6, pool: ["dFairy", "dSheep"], alive: 3, par: 65, desc: "정예 악몽 둘. 잠든 상대에게 피해 2배." },
-  { type: "waves", name: "세 번의 꿈", waves: [["dSheep", "dSheep", "dFairy", "dFairy"], ["dNightmare", "dFairy", "dFairy", "dSheep", "dSheep"], ["dNightmare", "dNightmare", "dSheep", "dSheep", "dFairy", "dFairy"], ["dNightmare", "dNightmare", "dNightmare", "dSheep", "dSheep", "dSheep"]], par: 75, desc: "꿈이 네 번 이어져요." },
-  { type: "kill", name: "깊은 잠의 홀", need: 26, alive: 7, pool: ["dSheep", "dFairy", "dNightmare", "dNightmare"], pre: 6, par: 28, limit: 33, desc: "잠의 신전 가장 깊은 곳. 33초 안에 26마리 처치." },
-  { type: "boss", name: "꿈의 여신 니르바", boss: "nirvana", par: 110, desc: "자장가 음파(틈으로 피하기), 꿈의 양 떼, 악몽 소환, 꿈 뒤집기. 분노하면 깊은 잠 — 등불 3개를 시간 안에 모두 끄세요." },
+  { type: "kill", name: "졸린 회랑", need: 18, alive: 5, pool: ["dSheep", "dFairy", "dSheep"], pre: 4, par: 22, limit: 27, desc: "피격 시 졸음 누적 → 가득 차면 수면 · 움직이면 졸음 감소" },
+  { type: "survive", name: "양 떼의 밤", dur: 50, alive: 8, pool: ["dSheep", "dSheep", "dFairy"], par: 50, desc: "" },
+  { type: "hunt", name: "꿈꾸는 요정", limit: 30, fairyHp: 1.8, pool: ["dSheep", "dNightmare"], alive: 3, par: 25, desc: "악몽: 수면 중인 대상을 노림" },
+  { type: "defend", name: "꿈의 등불", dur: 50, alive: 6, pool: ["dSheep", "dNightmare", "dFairy"], par: 50, desc: "" },
+  { type: "boss", name: "꿈 수호 양", boss: "dreamRam", par: 75, desc: "" },
+  { type: "escape", name: "꿈속 미로", pool: ["dNightmare", "dSheep"], pre: 7, par: 41, limit: 45, maze: true, desc: "표식 5개 → 출구 · 거울문 두 쌍" },
+  { type: "elite", name: "악몽 사냥꾼", elites: ["dNightmare", "dNightmare"], eliteHp: 4, eliteDmg: 0.6, pool: ["dFairy", "dSheep"], alive: 3, par: 65, desc: "악몽: 수면 중 대상에게 피해 2배" },
+  { type: "waves", name: "세 번의 꿈", waves: [["dSheep", "dSheep", "dFairy", "dFairy"], ["dNightmare", "dFairy", "dFairy", "dSheep", "dSheep"], ["dNightmare", "dNightmare", "dSheep", "dSheep", "dFairy", "dFairy"], ["dNightmare", "dNightmare", "dNightmare", "dSheep", "dSheep", "dSheep"]], par: 75, desc: "" },
+  { type: "kill", name: "깊은 잠의 홀", need: 26, alive: 7, pool: ["dSheep", "dFairy", "dNightmare", "dNightmare"], pre: 6, par: 28, limit: 33, desc: "" },
+  { type: "boss", name: "꿈의 여신 니르바", boss: "nirvana", par: 110, desc: "자장가: 틈으로 회피 · 깊은 잠(분노): 4초 안에 등불 3개 끄기" },
 ];
 W3_STAGES[5] = [
-  { type: "kill", name: "지워진 길", need: 22, alive: 6, pool: ["mWolf", "sLancer", "rButterfly", "dSheep"], pre: 5, par: 23, limit: 28, desc: "지나온 장의 몹들이 스케치처럼 다시 그려져요." },
-  { type: "survive", name: "스케치의 폭풍", dur: 55, alive: 8, pool: ["mArcher", "sMage", "rImp", "dFairy", "mWolf", "rMaid", "dSheep"], par: 55, desc: "지나온 장의 몹들이 휘몰아쳐요. 55초 버티기." },
-  { type: "defend", name: "마지막 등불", dur: 55, alive: 7, pool: ["mShade", "rVine", "dNightmare", "sHawk"], par: 55, desc: "왕좌로 가는 등불을 지키세요." },
-  { type: "escape", name: "무너지는 원고", pool: ["mWolf", "mShade", "dNightmare"], pre: 7, holes: true, par: 41, limit: 45, maze: true, desc: "원고 줄 사이를 오르내리는 미로. 바닥이 무너지고 거울문이 두 쌍. 45초 안에 표식 5개를 켜고 왼쪽 위 출구로." },
-  { type: "waves", name: "기억의 연전", waves: [["mirrorKnight"], ["skyGolem"], ["roseKnight"], ["dreamRam"]], par: 150, desc: "지나온 중간 보스 넷과 연달아 싸워요." },
-  { type: "elite", name: "그려진 근위대", elites: ["mGuard", "rGolem", "sLancer"], pool: ["sPriest", "dFairy"], alive: 3, par: 75, desc: "정예 셋과 치유하는 사제." },
-  { type: "hunt", name: "도망치는 붓", limit: 30, fairyHp: 1.9, pool: ["mWolf", "dSheep", "rMaid"], alive: 3, par: 25, desc: "아르케의 붓을 든 요정을 잡으세요." },
-  { type: "waves", name: "모든 장의 기억", waves: [["mWolf", "mArcher", "mGuard", "mShade", "mSprite"], ["sHawk", "sLancer", "sMage", "sPriest", "sArcher"], ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], ["dSheep", "dFairy", "dNightmare", "dNightmare", "dSheep"]], par: 95, desc: "네 장의 몹 무리가 차례로 몰려와요." },
-  { type: "kill", name: "왕좌의 계단", need: 30, alive: 7, pool: ["sPriest", "mGuard", "dNightmare", "rImp", "sLancer", "mArcher"], pre: 6, par: 33, limit: 38, desc: "왕좌 앞 마지막 계단. 38초 안에 30마리 처치." },
+  { type: "kill", name: "지워진 길", need: 22, alive: 6, pool: ["mWolf", "sLancer", "rButterfly", "dSheep"], pre: 5, par: 23, limit: 28, desc: "" },
+  { type: "survive", name: "스케치의 폭풍", dur: 55, alive: 8, pool: ["mArcher", "sMage", "rImp", "dFairy", "mWolf", "rMaid", "dSheep"], par: 55, desc: "" },
+  { type: "defend", name: "마지막 등불", dur: 55, alive: 7, pool: ["mShade", "rVine", "dNightmare", "sHawk"], par: 55, desc: "" },
+  { type: "escape", name: "무너지는 원고", pool: ["mWolf", "mShade", "dNightmare"], pre: 7, holes: true, par: 41, limit: 45, maze: true, desc: "표식 5개 → 왼쪽 위 출구 · 무너지는 바닥 · 거울문 두 쌍" },
+  { type: "waves", name: "기억의 연전", waves: [["mirrorKnight"], ["skyGolem"], ["roseKnight"], ["dreamRam"]], par: 150, desc: "1~4장 중간 보스 4연전" },
+  { type: "elite", name: "그려진 근위대", elites: ["mGuard", "rGolem", "sLancer"], pool: ["sPriest", "dFairy"], alive: 3, par: 75, desc: "사제 우선 처치" },
+  { type: "hunt", name: "도망치는 붓", limit: 30, fairyHp: 1.9, pool: ["mWolf", "dSheep", "rMaid"], alive: 3, par: 25, desc: "" },
+  { type: "waves", name: "모든 장의 기억", waves: [["mWolf", "mArcher", "mGuard", "mShade", "mSprite"], ["sHawk", "sLancer", "sMage", "sPriest", "sArcher"], ["rButterfly", "rMaid", "rVine", "rGolem", "rImp"], ["dSheep", "dFairy", "dNightmare", "dNightmare", "dSheep"]], par: 95, desc: "1~4장 몹 무리 4연속" },
+  { type: "kill", name: "왕좌의 계단", need: 30, alive: 7, pool: ["sPriest", "mGuard", "dNightmare", "rImp", "sLancer", "mArcher"], pre: 6, par: 33, limit: 38, desc: "" },
   { type: "boss", name: "세계를 그린 자, 아르케", boss: "arche", par: 600, noRevive: true,
-    desc: "최종 보스. 5막 연속 전투, 부활 금지, 쓰러지면 처음부터. 1막 초안(붓질·잉크) → 2막 규칙 다시 쓰기(액자·색칠 공부) → 3막 거울(고쳐 그리는 선을 끊기) → 4막 지우개(틈으로 피하기·지난 보스 다시 그리기·때리면 원이 넓어짐) → 5막 마지막 한 줄(원고지 탄막·페이지 넘기기·붓의 소용돌이·글자 벽·잉크 폭우·회전 붓대 60초 → 4초 안에 마지막 일격)." },
+    desc: "5막 연속 · 쓰러지면 처음부터 · 1막 초안 → 2막 규칙 → 3막 거울(금빛 선 끊기) → 4막 지우개(초록 틈 · 때리면 원 확장) → 5막 마지막 한 줄(60초 버티기 → 4초 안에 마지막 일격)" },
 ];
 Object.assign(W3_MOB, {
   dSheep: { name: "꿈 양", color: "#f0ecff", hp: 6, dmg: 0.11, speed: 105, r: 14, ai: "mWolf", sleepy: 55 },   // 두 대 맞으면 잠듦
@@ -10300,7 +10304,7 @@ function addDrowsy(n) {
 function sleepPlayer(sec) {
   const p = run.p, res = 1 - Math.min(0.8, (run.mark?.charmRes || 0) / 100);
   p.sleepT = sec * res * ccMul(); p.drowsy = 0; p.sleepGrace = 0.4;
-  fx(p.x, p.y - 36, "잠들었어요… 💤", "#b8a8ff", 15); sfx("freeze");
+  fx(p.x, p.y - 36, "수면 💤", "#b8a8ff", 15); sfx("freeze");
 }
 
 // ── 아르케: 막 진행 ──
@@ -10337,7 +10341,7 @@ function archeTick(m, dt) {
     S.ruleT -= dt;
     if (S.ruleT <= 0) { S.ruleT = 15; const r = ARCHE_RULES.filter(x => x.key !== S.rule?.key)[Math.floor(Math.random() * (ARCHE_RULES.length - 1))]; S.rule = r; fx(W / 2, 110, `규칙: ${r.text}`, "#f0d890", 16); sfx("learn"); }
     if (m.hp < m.max * 0.6) {
-      go(2, "3막 · 거울 — 그려진 나를 쓰러뜨리세요"); S.rule = null;
+      go(2, "3막 · 거울: 그려진 나 처치"); S.rule = null;
       m.ghost = 99;
       const c = w3MakeMob("aClone", W / 2, 160); c.clone = true; c.hp = c.max = Math.round(m.max * 0.08); c.charKey = state.char; S.clone = c;
     }
@@ -10348,11 +10352,11 @@ function archeTick(m, dt) {
       m.mode = "archeWait"; m.x += (W / 2 - m.x) * dt; m.y += (90 - m.y) * dt;
       // 고쳐 그리기: 아르케가 그려진 나에게 붓질을 이어 회복시킴. 그 선 위에 서면 끊김
       const c = S.clone;
-      if (!S.retouch) { S.retouchT = (S.retouchT ?? 4) - dt; if (S.retouchT <= 0) { S.retouch = { t: 1.6, max: 1.6 }; fx(m.x, m.y - m.r - 18, "고쳐 그리기… 선을 끊으세요", "#f0d890", 14); } }
+      if (!S.retouch) { S.retouchT = (S.retouchT ?? 4) - dt; if (S.retouchT <= 0) { S.retouch = { t: 1.6, max: 1.6 }; fx(m.x, m.y - m.r - 18, "금빛 선을 끊어라!", "#f0d890", 14); } }
       else {
         S.retouch.t -= dt;
-        if (segDist(p.x, p.y, m.x, m.y, c.x, c.y) < 16 + P_R) { S.retouch = null; S.retouchT = 5; ring(p.x, p.y, 30, "#f0d890"); fx(p.x, p.y - 36, "붓질을 끊었어요!", "#fff6d8", 14); sfx("gem"); }
-        else if (S.retouch.t <= 0) { S.retouch = null; S.retouchT = 5; c.hp = Math.min(c.max, c.hp + c.max * 0.2); ring(c.x, c.y, 30, "#f0d890"); fx(c.x, c.y - 30, "고쳐 그려졌어요 +20%", "#f0d890", 14); }
+        if (segDist(p.x, p.y, m.x, m.y, c.x, c.y) < 16 + P_R) { S.retouch = null; S.retouchT = 5; ring(p.x, p.y, 30, "#f0d890"); fx(p.x, p.y - 36, "끊음!", "#fff6d8", 14); sfx("gem"); }
+        else if (S.retouch.t <= 0) { S.retouch = null; S.retouchT = 5; c.hp = Math.min(c.max, c.hp + c.max * 0.2); ring(c.x, c.y, 30, "#f0d890"); fx(c.x, c.y - 30, "분신 회복 +20%", "#f0d890", 14); }
       }
       return true;
     }
@@ -10367,16 +10371,16 @@ function archeTick(m, dt) {
       if (S.eraseDmg >= m.max * ARCHE_WIDEN_PER) {
         S.eraseDmg -= m.max * ARCHE_WIDEN_PER;
         const c = w.collapse, before = c.r; c.r = Math.min(330, c.r + ARCHE_WIDEN_R);
-        if (c.r > before) { ring(W / 2, H / 2, c.r, "#f0d890"); fx(W / 2, H / 2 - 40, "원이 넓어져요!", "#f0d890", 14); sfx("gem"); }
+        if (c.r > before) { ring(W / 2, H / 2, c.r, "#f0d890"); fx(W / 2, H / 2 - 40, "원 확장", "#f0d890", 14); sfx("gem"); }
       }
     }
-    if (m.hp < m.max * ARCHE_ACT5_AT) { go(4, "5막 · 마지막 한 줄 — 60초 버티세요"); m.ghost = 99; S.surv = 0; w.collapse = null; for (const o of run.mobs) if (!o.boss && !o.dead) { o.dead = true; ring(o.x, o.y, 20, "#f0d890"); } }
+    if (m.hp < m.max * ARCHE_ACT5_AT) { go(4, "5막 · 마지막 한 줄: 60초 버티기"); m.ghost = 99; S.surv = 0; w.collapse = null; for (const o of run.mobs) if (!o.boss && !o.dead) { o.dead = true; ring(o.x, o.y, 20, "#f0d890"); } }
   }
   if (m.act === 4) {
     S.surv += dt; m.mode = "archeWait"; m.x += (W / 2 - m.x) * dt; m.y += (100 - m.y) * dt;
     if (m.final && !m.dead) {   // 마지막 일격 시간을 놓치면 아르케가 이름을 다시 쓰고 10초 더 버텨야 함
       S.finalT -= dt;
-      if (S.finalT <= 0) { m.final = false; m.ghost = 99; S.surv = 50; S.barT = 0.6; S.climax = false; run.quake = 0.4; fx(W / 2, H / 2 - 80, "놓쳤어요! 아르케가 이름을 다시 써요 — 10초 더", "#ff8f8f", 16); sfx("bossIn"); }
+      if (S.finalT <= 0) { m.final = false; m.ghost = 99; S.surv = 50; S.barT = 0.6; S.climax = false; run.quake = 0.4; fx(W / 2, H / 2 - 80, "놓침! 10초 더 버텨라", "#ff8f8f", 16); sfx("bossIn"); }
     }
     if (!m.final) {
       // 큰 패턴 (v206): 몇 초마다 하나씩, 그동안 작은 탄막은 쉼. 50초부터는 마지막 한 줄(회전 붓대 6개)
@@ -10405,7 +10409,7 @@ function archeTick(m, dt) {
       if (S.surv >= 60) {
         m.final = true; m.ghost = 0; m.hp = 1; S.finalT = ARCHE_FINAL_WIN; S.beam5 = null;
         run.awakeCd = 0; run.shots = []; w.lanes = []; w.booms = [];
-        fx(W / 2, H / 2 - 80, awakeOpen() ? "지금! 검 각성으로 마지막 한 줄을 그으세요" : "지금! 마지막 일격을!", "#fff6d8", 18); sfx("fanfare");
+        fx(W / 2, H / 2 - 80, "지금 베어라!", "#fff6d8", 18); sfx("fanfare");
       }
     }
     return true;
@@ -10464,16 +10468,16 @@ Object.assign(W2_START, {
     for (let k = 0; k < 3; k++) { const gap = Math.random() * Math.PI * 2, R = 90 + k * 85, n = 18;
       for (let j = 0; j < n; j++) { const a = j / n * Math.PI * 2; let df = a - gap; df = Math.atan2(Math.sin(df), Math.cos(df)); if (Math.abs(df) < 0.55) continue;
         w2Boom(m.x + Math.cos(a) * R, m.y + Math.sin(a) * R, 26, 0.7 + k * 0.4, m.dmg * 0.6, "200,184,255", m); } }
-    fx(m.x, m.y - m.r - 18, "자장가… 틈으로", "#c8b8ff", 15); sfx("learn");
+    fx(m.x, m.y - m.r - 18, "틈으로!", "#c8b8ff", 15); sfx("learn");
   },
   sheepRun(m, p, w, toP, E) { m.mode = "howl"; m.timer = 0.8; for (let k = 0; k < (E ? 4 : 3); k++) { const y = clamp(p.y + (k - 1) * 90 + (Math.random() - 0.5) * 40, 80, H - 30); w2Lane([0, y, W, y], 40, 0.9 + k * 0.3, m.dmg * 0.7, m, "wind"); } fx(W / 2, 140, "양 떼가 지나가요!", "#f0ecff", 15); },
   nightmare(m, p, w, toP, E) { m.mode = "howl"; m.timer = 0.6; const n = (p.sleepT > 0 ? 3 : 2) + (E ? 1 : 0); if (w3Alive(o => !o.boss).length < 6) for (let k = 0; k < n; k++) w3Spawn("dNightmare"); fx(m.x, m.y - m.r - 18, "악몽!", "#8a78c8", 15); },
-  dreamFlip(m, p, w, toP, E) { m.mode = "howl"; m.timer = 0.6; p.invertT = (E ? 3 : 2.4) * ccMul(); fx(p.x, p.y - 36, "꿈 뒤집기! 조작이 반대로", "#c8b8ff", 15); sfx("stun"); },
+  dreamFlip(m, p, w, toP, E) { m.mode = "howl"; m.timer = 0.6; p.invertT = (E ? 3 : 2.4) * ccMul(); fx(p.x, p.y - 36, "조작 반전!", "#c8b8ff", 15); sfx("stun"); },
   deepSleep(m, p, w, toP, E) {   // 깊은 잠: NIRVANA_LAMP_T초 안에 등불 3개를 모두 꺼야 함
     if (!E) return W2_START.lullaby(m, p, w, toP, E);
     m.mode = "deepsleep"; m.timer = NIRVANA_LAMP_T;
     run.stage.lamps = [[80, 200], [W - 80, 220], [W / 2, H - 90]].map(([x, y]) => ({ x, y, lit: true }));
-    fx(W / 2, 140, "깊은 잠! 등불 3개를 모두 끄세요", "#b8a8ff", 18); sfx("bossIn");
+    fx(W / 2, 140, "등불 3개를 꺼라!", "#b8a8ff", 18); sfx("bossIn");
   },
 });
 const _w3BossMode2 = w3BossMode;
@@ -10483,7 +10487,7 @@ w3BossMode = function (m, dt, done) {
   if (m.mode === "deepsleep") {
     const S = run.stage, p = run.p;
     for (const l of S.lamps || []) if (l.lit && Math.hypot(p.x - l.x, p.y - l.y) < 30) { l.lit = false; ring(l.x, l.y, 30, "#ffe9a8"); sfx("gem"); }
-    if ((S.lamps || []).every(l => !l.lit)) { S.lamps = null; fx(W / 2, 140, "깊은 잠을 막았어요!", "#ffe9a8", 16); done(); return true; }
+    if ((S.lamps || []).every(l => !l.lit)) { S.lamps = null; fx(W / 2, 140, "성공!", "#ffe9a8", 16); done(); return true; }
     if (m.timer <= 0) { S.lamps = null; run.quake = 0.4; hitBy(m, m.dmg * 1.2); sleepPlayer(3); done(); }
     return true;
   }
@@ -10572,7 +10576,7 @@ const ARCHE_BIG_FN = {
       for (let r = 0; r < rows; r++) if (r < gap || r > gap + 2) run.shots.push({ x: fromL ? -10 : W + 10, y: 90 + r * 26, vx: fromL ? 175 : -175, vy: 0, dmg: Math.round(m.dmg * 0.6), t: 3.2, ball: "#2a2418", owner: m, glyph: ARCHE_GLYPHS[(r + w) % ARCHE_GLYPHS.length] });
       sfx("dash");
     });
-    fx(W / 2, 120, "마지막 문장이 밀려와요 — 틈으로!", "#fff6d8", 16);
+    fx(W / 2, 120, "틈으로!", "#fff6d8", 16);
     return 3.0;
   },
   rain(m, S, p) {   // 잉크 폭우: 화면 가득 떨어지고, 마지막 세 방울은 나를 따라옴
@@ -10625,7 +10629,7 @@ Object.assign(W2_START, {
     m.mode = "howl"; m.timer = 0.8;
     const safe = Math.floor(Math.random() * 4), t = E ? 2.6 : 3.2;
     S.paint = { safe, t, max: t };
-    fx(W / 2, 120, `${ARCHE_PAINT[safe][1]}만 안전!`, `rgb(${ARCHE_PAINT[safe][0]})`, 18); sfx("learn");
+    fx(W / 2, 120, `${ARCHE_PAINT[safe][1]} 구역으로!`, `rgb(${ARCHE_PAINT[safe][0]})`, 18); sfx("learn");
   },
   aEraser(m, p, w, toP, E) {   // 지우개 쓸기: 화면 끝에서 끝까지, 틈 한 곳으로만 피할 수 있음
     const S = run.stage;
@@ -10634,7 +10638,7 @@ Object.assign(W2_START, {
     const horiz = Math.random() < 0.5, dir = Math.random() < 0.5 ? 1 : -1, lo = horiz ? -40 : 30, hi = horiz ? W + 40 : H + 40;
     const gw = E ? 80 : 100, gap = horiz ? 90 + Math.random() * (H - 180) + 30 : 60 + Math.random() * (W - 120);
     S.eraser = { horiz, v: dir * (E ? 300 : 240), pos: dir > 0 ? lo : hi, end: dir > 0 ? hi : lo, w: 60, gap: clamp(gap, horiz ? 120 : 60, horiz ? H - 60 : W - 60), gw, delay: 1.1, hit: false };
-    fx(W / 2, 120, "지우개! 틈으로 피하세요", "#f4c7c3", 16); sfx("dash");
+    fx(W / 2, 120, "초록 틈으로!", "#f4c7c3", 16); sfx("dash");
   },
   aRecall(m, p, w, toP, E) {   // 지난 보스 다시 그리기
     const opts = ARCHE_RECALL.filter(r => r[0] !== m.lastRecall), [key, name] = opts[Math.floor(Math.random() * opts.length)];
@@ -10646,7 +10650,7 @@ Object.assign(W2_START, {
 
 // ── 새 전설 캐릭터: 화백 루미 (아르케 처치 후 등장) ──
 CHARS.push({ key: "painter", name: "화백 루미", tier: "legend", color: "#ffd08a", title: "세계를 이어 그리는 자",
-  line: "이번엔 내가 그릴 차례야.", ultName: "다시 그리기", ultCd: lv => 90 - 2 * (lv - 1), unlock: () => (state.w3?.best?.["5-10"] || 0) > 0, lockText: "아르케 처치 후 등장",
+  line: "이번엔 내가 그릴 차례야.", ultName: "다시 그리기", ultCd: lv => 90 - 2 * (lv - 1), unlock: () => (state.w3?.best?.["5-10"] || 0) > 0, lockText: "해금 조건: 아르케 처치",
   desc: lv => `패시브 스케치: 네 번 벨 때마다 붓 일격 — 가장 가까운 적에게 공격력 ×${fmt(1.5 + 0.1 * (lv - 1))}, 주변 적에게 그 절반. ` +
     `궁극기 다시 그리기 (재사용 ${90 - 2 * (lv - 1)}초): 화면의 적 탄·장판을 모두 지우고 모든 적에게 공격력 ×${10 + (lv - 1)} (보스 절반), 체력 30% 회복.` });
 CH.painter = CHARS[CHARS.length - 1];
@@ -11933,24 +11937,24 @@ function endRun(dead) {
   if (l.runes) mats.push(`룬석 +${l.runes}`);
   $("result-title").textContent = dead === "clear" ? "던전 클리어!" : dead === "practice" ? "연습 완료" : dead ? "쓰러졌습니다" : "사냥을 마쳤습니다";
   $("result-loot").innerHTML =
-    (run.dungeon?.only ? `${run.zone.bosses[run.zone.practice].name} ${l.bosses ? "처치" : "도전 실패"} · 연습이라 보상은 없어요`
+    (run.dungeon?.only ? `${run.zone.bosses[run.zone.practice].name} ${l.bosses ? "처치" : "도전 실패"} · 연습: 보상 없음`
       : run.dungeon ? `보스 ${l.bosses}/${run.zone.bosses.length} 처치` : `몹 ${l.kills}마리 · 보스 ${l.bosses}마리`) +
     (run.dungeon?.only ? "" :
       `<br>골드 +${won(l.gold)}` +
       (mats.length ? `<br>${mats.join(" · ")}` : "") +
-      `<br><small>얻은 보상은 이미 저장됐어요.</small>`);
+      `<br><small>보상 저장됨</small>`);
   if (run.stage) {
     const S = run.stage, R = S.result;
-    $("result-title").textContent = R ? "스테이지 클리어!" : dead === true ? "스테이지 실패" : "스테이지를 나왔어요";
+    $("result-title").textContent = R ? "스테이지 클리어!" : dead === true ? "스테이지 실패" : "스테이지 이탈";
     $("result-loot").innerHTML = R
       ? `<span class="w3-stars">${"★".repeat(R.stars)}${"☆".repeat(3 - R.stars)}</span><br>${run.zone.name} · ${Math.round(S.t)}초<br>${R.got.join(" · ")}<br><small>${S.ch}장 별 ${R.chNow}/30</small>`
-      : `${run.zone.name}${S.fail ? `<br>${S.fail}` : ""}<br><small>다시 도전하거나 다른 스테이지를 골라 보세요.</small>`;
+      : `${run.zone.name}${S.fail ? `<br>${S.fail}` : ""}`;
   }
   $("to-zones").textContent = run.chal ? "도전 목록" : "사냥터 목록";
   if (run.chal) {
     const c = run.chal;
     $("result-title").textContent = c.won ? "🏆 도전 달성!" : "도전 실패";
-    $("result-loot").innerHTML = c.won ? `${c.def.name}<br>칭호 「${c.def.title}」을 얻었어요` : `${c.def.name}<br>${c.fail || (dead === true ? "쓰러졌어요" : "도전을 그만뒀어요")}<br><small>${c.def.goal}</small>`;
+    $("result-loot").innerHTML = c.won ? `${c.def.name}<br>칭호 「${c.def.title}」 획득` : `${c.def.name}<br>${c.fail || (dead === true ? "쓰러짐" : "도전 포기")}<br><small>${c.def.goal}</small>`;
   }
   $("result").hidden = false;
 }
@@ -12171,17 +12175,17 @@ function chalTick(dt) {
     else if (!m.boss && !m.w3 && d.zoneMobDmg) m.dmg = Math.round(m.dmg * d.zoneMobDmg);
   }
   if (c.lastHp != null && p.hp < c.lastHp - 0.01) {
-    if (d.noHit) return chalFail("피해를 받았어요");
+    if (d.noHit) return chalFail("피격");
     c.dmg += c.lastHp - p.hp;
-    if (d.dmgCap && c.dmg > p.max * d.dmgCap) return chalFail("받은 피해가 최대 체력을 넘었어요");
+    if (d.dmgCap && c.dmg > p.max * d.dmgCap) return chalFail("받은 피해 > 최대 체력");
   }
   c.lastHp = p.hp;
   if (c.sx == null && c.t > 0.3) { c.sx = p.x; c.sy = p.y; }
-  if (d.stay && c.sx != null && Math.hypot(p.x - c.sx, p.y - c.sy) > d.stay) return chalFail("처음 자리에서 벗어났어요");
-  if (d.noKnock && p.knock) return chalFail("밀려났어요");
-  if (d.noInk && run.w2?.ink > 0) return chalFail("먹물에 맞았어요");
-  if (d.bossLimit) { if (run.mobs.some(m => m.boss && !m.dead)) c.bossT += dt; if (c.bossT > d.bossLimit) return chalFail(`보스가 나온 뒤 ${d.bossLimit}초가 지났어요`); }
-  if (d.limit && c.t > d.limit) return chalFail(`${d.limit}초가 지났어요`);
+  if (d.stay && c.sx != null && Math.hypot(p.x - c.sx, p.y - c.sy) > d.stay) return chalFail("제자리 이탈");
+  if (d.noKnock && p.knock) return chalFail("밀려남");
+  if (d.noInk && run.w2?.ink > 0) return chalFail("먹물 피격");
+  if (d.bossLimit) { if (run.mobs.some(m => m.boss && !m.dead)) c.bossT += dt; if (c.bossT > d.bossLimit) return chalFail(`보스 등장 후 ${d.bossLimit}초 초과`); }
+  if (d.limit && c.t > d.limit) return chalFail(`${d.limit}초 초과`);
 }
 function chalStatus() {
   const c = run?.chal; if (!c) return "";
@@ -12207,7 +12211,7 @@ function chalBoard() {
 function chalView() {
   const done = CHAL.filter(c => chalRec(c.id).done).length;
   const opts = CHAL.filter(c => chalRec(c.id).done).map(c => `<option value="${c.id}" ${state.title === c.title ? "selected" : ""}>${c.title}</option>`).join("");
-  return `<p class="hint">극악 도전 과제: 검·방어구·캐릭터·스킬이 <b>미리 정해진 채</b>로 싸워요. 스킬 트리·각인·특성·부활은 꺼져요. 도전 중에는 저장되지 않고, 끝나면 원래대로 돌아와요. 달성하면 칭호를 얻어요.</p>
+  return `<p class="hint">극악 도전: 검·방어구·캐릭터·스킬 <b>고정</b> · 스킬 트리·각인·특성·부활 없음 · 도전 중 저장 안 됨 · 달성 시 칭호</p>
     <div class="chal-top"><b>달성 ${done}/${CHAL.length}</b>${done ? `<label>칭호 <select data-title><option value="">없음</option>${opts}</select></label>` : ""}</div>
     ${(() => { const B = chalBoard(); return CHAL.map(c => { const r = chalRec(c.id), L = c.load, who = B[c.id] || [], sw = typeof L.sword === "function" ? L.sword() : L.sword;
       const arm = (L.armor || []).map(([sl, t, lv]) => `${ARMOR_TYPES.find(x => x.key === t).pre}${ARMOR_SLOTS.find(x => x.key === sl).name} +${lv}`).join(", ") || "방어구 없음";
@@ -12219,7 +12223,7 @@ function chalView() {
         <p class="chal-rec">${r.done ? `달성! 칭호 「${c.title}」` : `칭호 「${c.title}」`} · 도전 ${r.tries}번</p>
         <p class="chal-who">${who.length ? `🏆 <b>${who.length}명</b> 달성 · 처음 깬 사람 <b>${esc(who[0].name)}</b>${who.length > 1 ? ` · ${who.slice(1, 4).map(w => esc(w.name)).join(", ")}${who.length > 4 ? " 외" : ""}` : ""}` : "아직 아무도 깨지 못했어요"}</p>
         <button data-chal="${c.id}">${r.done ? "다시 도전" : "도전"}</button></div>`; }).join(""); })()}
-    <p class="hint">달성자는 닉네임을 정한 플레이어의 공개 기록으로 세요 (게임을 열면 올라가요).</p>`;
+    <p class="hint">달성자: 닉네임을 정한 플레이어의 공개 기록 기준</p>`;
 }
 
 // ══════════ 월드 3 · 보스 고유 패턴 (v136): 중간 보스 셋은 자기 기술로, 최종 보스는 기술 추가 ══════════
@@ -12251,7 +12255,7 @@ Object.assign(W2_START, {
     m.mode = "howl"; m.timer = 1.3;
     w2Boom(m.x, m.y, E ? 140 : 120, 1.0, m.dmg * 1.1, "200,210,230", m, "knock");
     w2Later(1.0, () => { if (m.dead) return; const n = E ? 16 : 12, off = Math.random(); for (let k = 0; k < n; k++) w2Shot(m, off + k / n * Math.PI * 2, 190, m.dmg * 0.5, "#c8d0dc"); run.quake = 0.3; });
-    fx(m.x, m.y - m.r - 18, "땅 구르기! 멀어지세요", "#d8e4f8", 15);
+    fx(m.x, m.y - m.r - 18, "멀어져라!", "#d8e4f8", 15);
   },
   // ── 장미 기사 ──
   rThorn(m, p, w, toP, E) {   // 가시 덩굴: 기사에게서 뻗어 나가는 가시 줄기, 분노하면 엇갈려 한 번 더
@@ -12263,7 +12267,7 @@ Object.assign(W2_START, {
   rPetal(m, p, w, toP, E) { m.mode = "rPetal"; m.timer = E ? 2.6 : 2.0; m.spinCd = 0; m.spinA = Math.random() * 6; fx(m.x, m.y - m.r - 18, "꽃잎 소용돌이", "#ff8fb8", 15); },
   rParry(m, p, w, toP, E) {   // 반격 자세: 반사 상태로 버티다 끝나면 바로 돌진
     m.mode = "reflect"; m.timer = E ? 1.8 : 2.2; m.afterReflect = "kDash";
-    fx(m.x, m.y - m.r - 18, "반격 자세! 공격을 멈추고 피할 준비", "#ff8fb8", 15); sfx("shield");
+    fx(m.x, m.y - m.r - 18, "공격 중지!", "#ff8fb8", 15); sfx("shield");
   },
   // ── 꿈 수호 양 ──
   ramTriple(m, p, w, toP, E) { m.dashN = E ? 3 : 2; W2_START.kDash(m, p, w, toP, E); fx(m.x, m.y - m.r - 18, "연속 돌진!", "#c8b8ff", 15); },
@@ -12286,7 +12290,7 @@ Object.assign(W2_START, {
   capSpears(m, p, w, toP, E) {   // 창의 비: 세로 줄 여섯 중 하나만 안전
     m.mode = "howl"; m.timer = 1.4; const safe = Math.floor(Math.random() * 6);
     for (let k = 0; k < 6; k++) if (k !== safe) { const x = 38 + k * 77; w2Lane([x, 40, x, H], 64, 1.1 + (E ? 0 : 0.15), m.dmg * 1.1, m, "star"); }
-    fx(W / 2, 140, "창의 비! 빈 줄로", "#bfe0ff", 16);
+    fx(W / 2, 140, "빈 줄로!", "#bfe0ff", 16);
   },
   // ── 서큐버스 릴리스 ──
   lHeartRing(m, p, w, toP, E) {   // 하트 고리: 나를 둘러싼 하트가 한가운데로 모여듦 (매혹)
@@ -12296,7 +12300,7 @@ Object.assign(W2_START, {
       const x = p.x + Math.cos(a) * R, y = p.y + Math.sin(a) * R;
       run.shots.push({ x, y, vx: -Math.cos(a) * 120, vy: -Math.sin(a) * 120, dmg: Math.round(m.dmg * 0.5), t: 3.2, ball: "#ff6fa8", owner: m, charm: 1.0 });
     }
-    fx(p.x, p.y - 44, "하트 고리! 틈으로 빠져나가요", "#ff8fb8", 14);
+    fx(p.x, p.y - 44, "틈으로!", "#ff8fb8", 14);
   },
   lBloodRain(m, p, w, toP, E) {   // 핏빛 비: 경기장 곳곳에 차례로
     m.mode = "howl"; m.timer = 0.8; const n = E ? 14 : 10;
