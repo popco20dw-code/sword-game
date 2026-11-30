@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v219";
+const GAME_VERSION = "v220";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -10344,7 +10344,7 @@ function archeTick(m, dt) {
   m.act ||= 0;
   if (TEST && archeStartAct && !m.jumped) archeJump(m, S);
   archeFx(m, dt);
-  const go = (n, text) => { S.frame = S.paint = S.eraser = S.retouch = S.beam5 = null; S.inks = []; m.act = n; m.mode = "howl"; m.timer = 1.4; run.quake = 0.4; ring(m.x, m.y, 140, "#f0d890"); sfx("bossIn"); fx(W / 2, H / 2 - 80, text, "#f0d890", 20); };
+  const go = (n, text) => { S.frame = S.paint = S.eraser = S.retouch = S.beam5 = S.paint5 = S.ringC = null; S.inks = []; m.act = n; m.mode = "howl"; m.timer = 1.4; run.quake = 0.4; ring(m.x, m.y, 140, "#f0d890"); sfx("bossIn"); fx(W / 2, H / 2 - 80, text, "#f0d890", 20); };
   if (m.act === 0 && m.hp < m.max * ARCHE_ACT2_AT) { go(1, "2막 · 규칙 다시 쓰기"); S.ruleT = 0; }
   if (m.act === 1) {
     S.ruleT -= dt;
@@ -10416,7 +10416,7 @@ function archeTick(m, dt) {
         }
       }
       if (S.surv >= 60) {
-        m.final = true; m.ghost = 0; m.hp = 1; S.finalT = ARCHE_FINAL_WIN; S.beam5 = null;
+        m.final = true; m.ghost = 0; m.hp = 1; S.finalT = ARCHE_FINAL_WIN; S.beam5 = S.paint5 = null;
         run.awakeCd = 0; run.shots = []; w.lanes = []; w.booms = [];
         fx(W / 2, H / 2 - 80, "지금 베어라!", "#fff6d8", 18); sfx("fanfare");
       }
@@ -10542,6 +10542,8 @@ function archeFx(m, dt) {
       run.quake = 0.25; sfx("boom");
     }
   }
+  if (S.paint5) { S.paint5.t -= dt; if (S.paint5.t <= 0) S.paint5 = null; }
+  if (S.ringC) { S.ringC.t -= dt; if (S.ringC.t <= 0) S.ringC = null; }
   const b = S.beam5;
   if (b) {   // 회전하는 붓대: 예고 뒤 돌면서 닿으면 피해
     b.t -= dt; b.cd -= dt;
@@ -10564,8 +10566,28 @@ function archeFx(m, dt) {
 }
 
 // 5막 큰 패턴: 반환값은 그 패턴이 화면을 차지하는 시간(초)
-const ARCHE_BIG = ["page", "spiral", "sentence", "rain", "beams"];
+const ARCHE_BIG = ["page", "laserRing", "spiral", "paint", "sentence", "rain", "beams"];
 const ARCHE_BIG_FN = {
+  laserRing(m, S, p) {   // 광선 회전: 내 자리를 중심으로 0.05초마다 광선이 시계 방향으로 한 바퀴씩(두 바퀴째는 반 칸 어긋남). 광선 사이 틈에 서기
+    const cx = p.x, cy = p.y, step = Math.PI * 2 / 24, a0 = Math.random() * Math.PI * 2;
+    for (let j = 0; j < 48; j++) w2Later(j * 0.05, () => {
+      if (m.dead || m.final) return;
+      const a = a0 + j * step + (j >= 24 ? step / 2 : 0);
+      w2Lane([cx, cy, cx + Math.cos(a) * 760, cy + Math.sin(a) * 760], 12, 0.5, m.dmg * 0.6, m, "laser");
+      run.w2.lanes[run.w2.lanes.length - 1].fire = 0.15;
+    });
+    S.ringC = { x: cx, y: cy, t: 3.2 };
+    fx(cx, cy - 40, "광선 회전! 광선 사이 틈으로", "#fff6d8", 16); sfx("thunder");
+    return 3.2;
+  },
+  paint(m, S, p) {   // 물감 뿌리기: 화면 곳곳이 물감으로 2.4초 가려지고, 그 사이 원고지 탄막
+    const cols = ["232,70,70", "250,200,60", "70,140,240", "90,190,110", "180,90,220"];
+    S.paint5 = { t: 2.4, max: 2.4, blobs: Array.from({ length: 7 }, (_, i) => ({ x: 30 + Math.random() * (W - 60), y: 110 + Math.random() * (H - 160), r: 70 + Math.random() * 50, col: cols[i % cols.length], seed: Math.random() * 6 })) };
+    w2Later(0.5, () => { if (m.dead || m.final) return; const n = 9, cw = W / n, gap = Math.floor(Math.random() * (n - 1));
+      for (let j = 0; j < n; j++) if (j !== gap && j !== gap + 1) run.shots.push({ x: cw * (j + 0.5), y: 40, vx: 0, vy: 160, dmg: Math.round(m.dmg * 0.55), t: 4.5, ball: "#2a2418", owner: m, glyph: ARCHE_GLYPHS[j % ARCHE_GLYPHS.length] }); });
+    run.quake = 0.3; sfx("boom");
+    return 2.8;
+  },
   page(m, S, p) {   // 페이지 넘기기: 한쪽 절반이 덮이고, 곧 반대쪽 절반도 덮임
     const left = p.x < W / 2, d = m.dmg;
     for (const [k, t] of [[left, 1.2], [!left, 2.3]]) { const x = k ? W / 4 : W * 3 / 4; w2Lane([x, 40, x, H + 20], W / 2, t, d * 1.1, m, "ink"); }
@@ -11054,9 +11076,12 @@ function drawW2Under(r, t) {
     if (ln.t > 0) {
       const k = 1 - ln.t / ln.max;
       ctx.fillStyle = ln.look === "sand" ? `rgba(232,201,138,${0.12 + 0.2 * k})` : ln.look === "wind" ? `rgba(255,243,208,${0.1 + 0.18 * k})`
-        : ln.look === "echo" ? `rgba(224,192,112,${0.06 + 0.12 * k})` : ln.look === "ink" ? `rgba(42,36,24,${0.08 + 0.22 * k})` : ln.look === "star" ? `rgba(255,233,168,${0.1 + 0.22 * k})` : `rgba(255,95,86,${0.1 + 0.18 * k})`;
+        : ln.look === "echo" ? `rgba(224,192,112,${0.06 + 0.12 * k})` : ln.look === "ink" ? `rgba(42,36,24,${0.08 + 0.22 * k})` : ln.look === "laser" ? `rgba(255,150,60,${0.12 + 0.3 * k})` : ln.look === "star" ? `rgba(255,233,168,${0.1 + 0.22 * k})` : `rgba(255,95,86,${0.1 + 0.18 * k})`;
       ctx.fillRect(0, -ln.w / 2, len, ln.w);
       ctx.strokeStyle = ln.look === "sand" ? "rgba(232,201,138,.8)" : "rgba(255,95,86,.7)"; ctx.setLineDash([8, 6]); ctx.lineWidth = 2; ctx.strokeRect(0, -ln.w / 2, len, ln.w);
+    } else if (ln.look === "laser") {
+      ctx.fillStyle = "rgba(255,200,90,.55)"; ctx.fillRect(0, -ln.w * 0.7, len, ln.w * 1.4);
+      ctx.fillStyle = "#fffbe8"; ctx.fillRect(0, -ln.w * 0.25, len, ln.w * 0.5);
     } else if (ln.look === "ink") {
       ctx.fillStyle = "rgba(30,24,14,.9)"; ctx.beginPath(); ctx.roundRect(0, -ln.w * 0.4, len, ln.w * 0.8, ln.w * 0.4); ctx.fill();
       ctx.fillStyle = "rgba(240,216,144,.35)"; ctx.fillRect(0, -ln.w * 0.06, len, ln.w * 0.12);
@@ -11262,6 +11287,17 @@ function drawW2Over(r, t) {
       const base = (i * 83) % (w.gust.dx ? H : W), run_ = ((i * 131 + t * 520) % ((w.gust.dx ? W : H) + 80)) - 40;
       const x = w.gust.dx ? (w.gust.dx > 0 ? run_ : W - run_) : base, y = w.gust.dx ? base : (w.gust.dy > 0 ? run_ : H - run_);
       ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - w.gust.dx * 30, y - w.gust.dy * 30); ctx.stroke();
+    }
+  }
+  // 아르케 5막 물감: 화면 곳곳을 가림 (맨 위)
+  const pa = r.stage?.paint5;
+  if (pa) {
+    const k = Math.min(1, (pa.max - pa.t) / 0.15, pa.t / 0.35);
+    for (const bl of pa.blobs) {
+      ctx.fillStyle = `rgba(${bl.col},${0.94 * k})`; ctx.beginPath();
+      for (let i = 0; i <= 24; i++) { const an = i / 24 * Math.PI * 2, rr = bl.r * (0.82 + 0.12 * Math.sin(an * 5 + bl.seed) + 0.06 * Math.sin(an * 11 + bl.seed * 2)); ctx[i ? "lineTo" : "moveTo"](bl.x + Math.cos(an) * rr, bl.y + Math.sin(an) * rr); }
+      ctx.fill();
+      for (let i = 0; i < 4; i++) { const an = bl.seed + i * 1.7; blob(bl.x + Math.cos(an) * bl.r * 1.15, bl.y + Math.sin(an) * bl.r * 1.15, bl.r * 0.12, bl.r * 0.12, `rgba(${bl.col},${0.94 * k})`); }
     }
   }
   // 먹물: 시야가 좁아짐
