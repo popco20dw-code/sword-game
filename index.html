@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v215";
+const GAME_VERSION = "v216";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -4382,6 +4382,8 @@ const CHAR_TIER = {
 const cl = key => { const lv = state.charLv?.[key] || 1; return syncCap ? Math.min(lv, syncCap.char) : lv; };   // 캐릭터 레벨 (월드 3은 상한)
 // v188: 폭풍술사 낙뢰 배율 ×3 → ×2.5, 간격 2배
 const STORM_MULT = lv => 2.5 + 0.25 * (lv - 1), STORM_CD = lv => 2 * (4 - 0.1 * (lv - 1));
+// 하이퍼노바 패시브 초신성: 기본 공격(칼)으로 처치했을 때만 폭발 (v216: 반경 70 → 50, 피해 60%+4%/Lv → 40%+3%/Lv)
+const NOVA_R = 50, NOVA_MULT = lv => 40 + 3 * (lv - 1);
 const HOLE_DUR = 3;   // 하이퍼노바 블랙홀 지속 시간 (v193: 5초 → 3초)
 const CHARS = [
   { key: "adventurer", name: "모험가", tier: "base", color: "#efe6d8",
@@ -4420,7 +4422,7 @@ const CHARS = [
       `궁극기 용신화 (재사용 ${90 - 2 * (lv - 1)}초): 10초 동안 용으로 변신, 최대 체력 +${50 + 3 * (lv - 1)}% (그만큼 회복), 이동 속도 +${30 + 2 * (lv - 1)}%, 받는 피해 35% 감소, 스킬이 브레스(공격력 ×${fmt(4 + 0.3 * (lv - 1))}, 3초)·발톱 휘두르기(×${fmt(3 + 0.2 * (lv - 1))}, 2초) 2개로 바뀜 (보스 절반).` },
   { key: "hypernova", name: "하이퍼노바", tier: "legend", color: "#ff9fe0", title: "별을 삼킨 자를 쓰러뜨린 자",
     line: "별이 죽을 때, 가장 밝게 빛나는 법이지.", ultName: "블랙홀", ultCd: lv => 100 - 2 * (lv - 1), unlock: () => (state.bossKills.rift || 0) > 0, lockText: "해금 조건: 별을 삼킨 자 처치",
-    desc: lv => `패시브 초신성: 몹을 처치하면 그 자리에서 폭발, 반경 70에 공격력의 ${60 + 4 * (lv - 1)}% (보스 30%, 연쇄 가능). ` +
+    desc: lv => `패시브 초신성: 기본 공격으로 몹 처치 시 그 자리에서 폭발, 반경 ${NOVA_R}에 공격력의 ${NOVA_MULT(lv)}% (보스 30%). ` +
       `궁극기 블랙홀 (재사용 ${100 - 2 * (lv - 1)}초): ${HOLE_DUR}초 동안 모든 적을 끌어모아 0.5초마다 공격력 ×3, 마지막에 ×${15 + (lv - 1)} 대폭발 (보스 절반).` },
 ];
 const CH = Object.fromEntries(CHARS.map(c => [c.key, c]));
@@ -5381,13 +5383,13 @@ function ultUpdate(dt) {
   r.dfx = r.dfx.filter(f => f.t > 0);
   // 초신성 (하이퍼노바 패시브): 잠깐 뒤 터져서 연쇄될 수 있다
   if (r.novas.length) {
-    const lv = cl("hypernova"), mult = (60 + 4 * (lv - 1)) / 100, due = [];
+    const lv = cl("hypernova"), mult = NOVA_MULT(lv) / 100, due = [];
     for (const n of r.novas) { n.t -= dt; if (n.t <= 0) due.push(n); }
     r.novas = r.novas.filter(n => n.t > 0);
     for (const n of due) {
-      ring(n.x, n.y, 70, "#ff9fe0");
+      ring(n.x, n.y, NOVA_R, "#ff9fe0");
       sparksAt(n.x, n.y, "#ffd6f2", 8, 160);
-      for (const m of r.mobs) if (!m.dead && Math.hypot(m.x - n.x, m.y - n.y) - m.r <= 70) hit(m, mult * (m.boss ? 0.3 : 1), null);
+      for (const m of r.mobs) if (!m.dead && Math.hypot(m.x - n.x, m.y - n.y) - m.r <= NOVA_R) hit(m, mult * (m.boss ? 0.3 : 1), null);
     }
   }
   // 대마법진
@@ -5975,7 +5977,7 @@ function kill(m) {
   if (run.chal?.def.win === "boss" && m.boss) chalWin();
   sfx(m.boss && !(m.kind === "slimeKing" && !m.mini) ? "bossDown" : "kill");
   sparksAt(m.x, m.y, m.color, m.boss ? 34 : 10, m.boss ? 230 : 140);
-  if (isChar("hypernova") && !m.boss && run.novas && run.novas.length < 30) run.novas.push({ x: m.x, y: m.y, t: 0.12 });
+  if (isChar("hypernova") && !m.boss && run.basicHit && run.novas && run.novas.length < 30) run.novas.push({ x: m.x, y: m.y, t: 0.12 });
   if (run.stage) { stageKill(m); return; }
   // 슬라임 킹은 한 번 분열한다. 보상은 마지막 분열체를 잡았을 때
   if (m.boss && m.kind === "slimeKing" && !m.mini) { splitSlime(m); return; }
