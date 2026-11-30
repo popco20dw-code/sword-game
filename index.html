@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v211";
+const GAME_VERSION = "v212";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -5035,7 +5035,7 @@ function renderZones() {
   const lv = state.sword;
   const zones = (huntWorld === "2" ? ZONES2 : ZONES).map(z => `
       <div class="zone" style="--zc:${z.boss.color}">
-        <h3>${z.name}</h3>${z.feature ? `<p class="feat">${z.feature}</p>` : ""}
+        <h3>${z.name}</h3>
         <p class="${lv < z.rec ? "weak" : ""}">권장 검 +${z.rec}${lv < z.rec ? " · 지금 검으로는 위험해요" : ""}</p>
         <p>${z.mob.name}${z.alt ? "·" + z.alt.name : ""} · 보스 ${z.boss.name} → ${matName(z.boss.mat)} (보유 ${state.mats[z.boss.mat]}개) + ${matName("star")} ${zoneStars(z)}개</p>
         <p>일반 몹: ${Object.entries(z.drops).map(([k, c]) => `${matName(k)} ${c}%`).join(", ")}, 룬석 ${z.rune}%</p>
