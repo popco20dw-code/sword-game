@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v218";
+const GAME_VERSION = "v219";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -6491,9 +6491,11 @@ const inIcePatch = m => run.arm.feet === "ice" && run.trails.some(tr => Math.hyp
 function poisonPlayer(sec, dps) {
   const p = run.p;
   if (p.invuln > 0) return;   // 수호의 장막 등 무적 중에는 중독되지 않음
-  if (!(p.poisonT > 0)) fx(p.x, p.y - 36, "중독!", "#9be05a", 14);
+  const active = p.poisonT > 0;
+  if (!active) fx(p.x, p.y - 36, "중독!", "#9be05a", 14);
+  // 이미 풀린 독의 세기가 남지 않게: 지금 걸린 독이 있을 때만 센 쪽을 유지 (v219)
+  p.poisonDps = active ? Math.max(p.poisonDps || 0, dps) : dps;
   p.poisonT = Math.max(p.poisonT || 0, sec);
-  p.poisonDps = Math.max(p.poisonT > 0 ? p.poisonDps || 0 : 0, dps);
 }
 
 // 드래곤 슬레이어 패시브: 기절·빙결·속박·둔화 시간 감소
