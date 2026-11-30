@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v216";
+const GAME_VERSION = "v217";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -10330,7 +10330,7 @@ let archeStartAct = 0;   // 테스트 서버 전용: 아르케를 n막부터 시
 // 시작 막으로 건너뛰기: 바로 앞 막의 넘어가는 조건을 만들어 두면 다음 틱에 원래 연출 그대로 넘어감
 function archeJump(m, S) {
   const n = archeStartAct; archeStartAct = 0; m.jumped = true;
-  if (n === 2) m.hp = m.max * 0.79;
+  if (n === 2) m.hp = m.max * (ARCHE_ACT2_AT - 0.01);
   if (n === 3) { m.act = 1; m.hp = m.max * 0.59; }
   if (n === 4) { m.act = 2; m.hp = m.max * 0.59; S.clone = { dead: true }; }
   if (n === 5) { m.act = 3; m.hp = m.max * (ARCHE_ACT5_AT - 0.01); }
@@ -10342,7 +10342,7 @@ function archeTick(m, dt) {
   if (TEST && archeStartAct && !m.jumped) archeJump(m, S);
   archeFx(m, dt);
   const go = (n, text) => { S.frame = S.paint = S.eraser = S.retouch = S.beam5 = null; S.inks = []; m.act = n; m.mode = "howl"; m.timer = 1.4; run.quake = 0.4; ring(m.x, m.y, 140, "#f0d890"); sfx("bossIn"); fx(W / 2, H / 2 - 80, text, "#f0d890", 20); };
-  if (m.act === 0 && m.hp < m.max * 0.8) { go(1, "2막 · 규칙 다시 쓰기"); S.ruleT = 0; }
+  if (m.act === 0 && m.hp < m.max * ARCHE_ACT2_AT) { go(1, "2막 · 규칙 다시 쓰기"); S.ruleT = 0; }
   if (m.act === 1) {
     S.ruleT -= dt;
     if (S.ruleT <= 0) { S.ruleT = 15; const r = ARCHE_RULES.filter(x => x.key !== S.rule?.key)[Math.floor(Math.random() * (ARCHE_RULES.length - 1))]; S.rule = r; fx(W / 2, 110, `규칙: ${r.text}`, "#f0d890", 16); sfx("learn"); }
@@ -10502,6 +10502,7 @@ w3BossMode = function (m, dt, done) {
 
 // ── 아르케 고유 패턴 (v197) ──
 const ARCHE_FRAME_H = 100;   // 액자 반지름 (v201: 78 → 100, 한 변 156 → 200)
+const ARCHE_ACT2_AT = 0.95;   // 2막으로 넘어가는 체력 (v217: 80% → 95%, 1막 짧게·2막 길게)
 const ARCHE_ACT5_AT = 0.25;   // 5막으로 넘어가는 체력 (v205: 다시 25%, 4막 원래 길이)
 const ARCHE_WIDEN_PER = 0.03, ARCHE_WIDEN_R = 60;   // 4막: 체력 3%만큼 때릴 때마다 원 반지름 +60
 const ARCHE_INK_SLOW = 0.4;   // 잉크 웅덩이 안에서 이동 속도 −40% (v200: −70%는 너무 셈)
