@@ -1057,7 +1057,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v222";
+const GAME_VERSION = "v223";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -6243,7 +6243,7 @@ function update(dt) {
     sh.x += sh.vx * dt;
     sh.y += sh.vy * dt;
     sh.t -= dt;
-    if (Math.hypot(sh.x - p.x, sh.y - p.y) < P_R + 3) {
+    if (Math.hypot(sh.x - p.x, sh.y - p.y) < P_R + (sh.hitR ?? 3)) {   // 원고지 글자는 그려진 칸 크기만큼 판정 (v223)
       sh.t = 0;
       curMob = sh.owner;
       const got = hurtPlayer(sh.dmg, sh.ice ? "ice" : sh.spark ? "bolt" : null);
@@ -10410,9 +10410,17 @@ function archeTick(m, dt) {
         if (k === 1) { const a0 = Math.random() * Math.PI; for (let j = 0; j < 3; j++) { const a = a0 + j * Math.PI / 3; w2Lane([p.x - Math.cos(a) * 700, p.y - Math.sin(a) * 700, p.x + Math.cos(a) * 700, p.y + Math.sin(a) * 700], 28, 0.9, d * 0.8, m, "star"); } }
         if (k === 2) for (let j = 0; j < 6; j++) w2Boom(j ? 40 + Math.random() * (W - 80) : p.x, j ? 140 + Math.random() * (H - 200) : p.y, 40, 0.9 + j * 0.08, d * 0.7, "60,50,30", m);
         if (k === 3) { const a = Math.atan2(p.y - m.y, p.x - m.x); for (let j = -3; j <= 3; j++) w2Shot(m, a + j * 0.16, 230, d * 0.5, "#2a2418", { home: 0.6 }); }
-        if (k === 4) {   // 원고지 탄막: 칸마다 글자가 떨어지고, 이웃한 두 칸만 비어 있음
-          const n = 9, cw = W / n, gap = Math.floor(Math.random() * (n - 1));
-          for (let j = 0; j < n; j++) if (j !== gap && j !== gap + 1) run.shots.push({ x: cw * (j + 0.5), y: 40, vx: 0, vy: 150 + S.surv * 1.8, dmg: Math.round(d * 0.55), t: 4.5, ball: "#2a2418", owner: m, glyph: ARCHE_GLYPHS[Math.floor(Math.random() * ARCHE_GLYPHS.length)] });
+        if (k === 4) {   // 원고지 탄막 (v223): 글자 줄이 연달아 3줄(30초부터 4줄) 떨어지고, 빈 두 칸이 줄마다 옆으로 옮겨 감
+          const n = 9, cw = W / n, rows = S.surv > 30 ? 4 : 3;
+          let gap = Math.floor(Math.random() * (n - 1));
+          for (let w = 0; w < rows; w++) {
+            const g = gap;
+            w2Later(w * 0.42, () => { if (m.dead || m.final) return;
+              for (let j = 0; j < n; j++) if (j !== g && j !== g + 1) run.shots.push({ x: cw * (j + 0.5), y: 40, vx: 0, vy: 185 + S.surv * 2, dmg: Math.round(d * 0.55), t: 4.5, ball: "#2a2418", owner: m, hitR: 14, glyph: ARCHE_GLYPHS[Math.floor(Math.random() * ARCHE_GLYPHS.length)] });
+            });
+            gap = clamp(gap + (Math.random() < 0.5 ? -2 : 2), 0, n - 2);
+          }
+          S.barT = Math.max(S.barT, 0.42 * rows);
         }
       }
       if (S.surv >= 60) {
@@ -10566,7 +10574,7 @@ function archeFx(m, dt) {
 }
 
 // 5막 큰 패턴: 반환값은 그 패턴이 화면을 차지하는 시간(초)
-const RING_STEP = Math.PI / 45, RING_TELE = 0.35, RING_FIRE = 0.3, RING_TURNS = 2;   // v222: 두 바퀴   // 광선 회전: 4°씩 · 예고 0.35초 · 0.3초 동안 판정
+const RING_STEP = Math.PI / 45, RING_TELE = 0.35, RING_FIRE = 0.3, RING_TURNS = 1;   // v223: 다시 한 바퀴   // 광선 회전: 4°씩 · 예고 0.35초 · 0.3초 동안 판정
 const ARCHE_BIG = ["page", "laserRing", "spiral", "paint", "sentence", "rain", "beams"];
 const ARCHE_BIG_FN = {
   laserRing(m, S, p) {   // 광선 회전 (v221): 내 주변 원 위로 붓촉이 시계 방향으로 0.05초마다 나타나 중심을 관통하는 광선을 쏨. 방금 쏜 광선 자리로 따라 돌아야 피함
@@ -10587,7 +10595,7 @@ const ARCHE_BIG_FN = {
     const cols = ["232,70,70", "250,200,60", "70,140,240", "90,190,110", "180,90,220"];
     S.paint5 = { t: 2.4, max: 2.4, blobs: Array.from({ length: 7 }, (_, i) => ({ x: 30 + Math.random() * (W - 60), y: 110 + Math.random() * (H - 160), r: 70 + Math.random() * 50, col: cols[i % cols.length], seed: Math.random() * 6 })) };
     w2Later(0.5, () => { if (m.dead || m.final) return; const n = 9, cw = W / n, gap = Math.floor(Math.random() * (n - 1));
-      for (let j = 0; j < n; j++) if (j !== gap && j !== gap + 1) run.shots.push({ x: cw * (j + 0.5), y: 40, vx: 0, vy: 160, dmg: Math.round(m.dmg * 0.55), t: 4.5, ball: "#2a2418", owner: m, glyph: ARCHE_GLYPHS[j % ARCHE_GLYPHS.length] }); });
+      for (let j = 0; j < n; j++) if (j !== gap && j !== gap + 1) run.shots.push({ x: cw * (j + 0.5), y: 40, vx: 0, vy: 160, dmg: Math.round(m.dmg * 0.55), t: 4.5, ball: "#2a2418", owner: m, hitR: 14, glyph: ARCHE_GLYPHS[j % ARCHE_GLYPHS.length] }); });
     run.quake = 0.3; sfx("boom");
     return 2.8;
   },
@@ -10608,7 +10616,7 @@ const ARCHE_BIG_FN = {
     for (let w = 0; w < 3; w++) w2Later(w * 0.9, () => {
       if (m.dead || m.final) return;
       const fromL = w % 2 === 0, rows = Math.floor((H - 100) / 26), gap = 1 + Math.floor(Math.random() * (rows - 4));
-      for (let r = 0; r < rows; r++) if (r < gap || r > gap + 2) run.shots.push({ x: fromL ? -10 : W + 10, y: 90 + r * 26, vx: fromL ? 175 : -175, vy: 0, dmg: Math.round(m.dmg * 0.6), t: 3.2, ball: "#2a2418", owner: m, glyph: ARCHE_GLYPHS[(r + w) % ARCHE_GLYPHS.length] });
+      for (let r = 0; r < rows; r++) if (r < gap || r > gap + 2) run.shots.push({ x: fromL ? -10 : W + 10, y: 90 + r * 26, vx: fromL ? 175 : -175, vy: 0, dmg: Math.round(m.dmg * 0.6), t: 3.2, ball: "#2a2418", owner: m, hitR: 14, glyph: ARCHE_GLYPHS[(r + w) % ARCHE_GLYPHS.length] });
       sfx("dash");
     });
     fx(W / 2, 120, "마지막 문장! 틈으로", "#fff6d8", 16);
