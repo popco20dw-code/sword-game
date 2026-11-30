@@ -1057,12 +1057,14 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v214";
+const GAME_VERSION = "v215";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
 const TEST = /[?&]test\b/.test(location.search);
 let syncCap = null;   // 월드 3 상한 동기화 (스테이지 안에서만 { sword, armor, char })
+let swordCap = null;   // 검 단계만 제한 (별의 던전 +135, v215). 넘는 단계는 보너스 없음
+const DUNGEON2_SWORD_CAP = 135;
 const dev = { god: false, atkMul: 1 };
 const START_GOLD = 2000;
 const MINE_GOLD = 20;      // 곡괭이 +0일 때 돌 하나당 골드 (v104: 10 → 20)
@@ -1553,7 +1555,7 @@ const TRAITS = [
 const traitPts = () => state.mlv - 1 - TRAITS.reduce((a, t) => a + state.traits[t.key], 0);
 const goldMul = () => 1 + 0.05 * state.traits.luck;
 // 월드 3 상한 동기화: 검은 상한까지, 넘는 단계는 1단계당 공격력 +1% (최대 +15%)
-const syncSword = () => syncCap ? Math.min(state.sword, syncCap.sword) : state.sword;
+const syncSword = () => syncCap ? Math.min(state.sword, syncCap.sword) : swordCap != null ? Math.min(state.sword, swordCap) : state.sword;
 const syncOver = () => syncCap ? clamp(state.sword - syncCap.sword, 0, 15) : 0;
 const myAtk = () => Math.round(atkOf(syncSword()) * (1 + 0.04 * state.traits.str) * (1 + syncOver() / 100));
 const myHp = () => Math.round(hpOf(syncSword()) * (1 + 0.05 * state.traits.vit));
@@ -5024,6 +5026,7 @@ function dungeon2Card() {
       <div class="zone" style="--zc:#ff9fe0">
         <h3>${D.name}</h3>
         <p class="${lv < D.rec ? "weak" : ""}">권장 검 +${D.rec}${lv < D.rec ? " · 위험" : ""}</p>
+        <p>검 최대 +${DUNGEON2_SWORD_CAP} 적용</p>
         <p>월드 2 보스 ${n - 1}마리 연전 → <b>숨은 보스</b> · 보스 처치마다 체력 30% 회복 · <b>3마리마다 별빛 쉼터</b>(체력 전부 회복 · 스킬 교체)</p>
         <p>보상은 모두 잡아야 한꺼번에: ${won(P.gold)} · ${matName("star")} ${P.mats.star} · 룬석 ${P.runes} · 월드 2 보스 재료 각 3개. 도중에 쓰러지면 보상 없음.</p>
         <p>최고 기록 ${state.dungeon2Best}/${n} · 클리어 ${state.dungeon2Clears}회</p>
@@ -5164,6 +5167,7 @@ function enterZone(key) {
   const zone = key === DUNGEON.key ? DUNGEON : key === DUNGEON2.key ? DUNGEON2 : key.startsWith("boss2:") ? { ...DUNGEON2, key, practice: +key.slice(6) } : key.startsWith("boss:") ? practiceZone(+key.slice(5)) : key.startsWith("w3:") ? stageZone(key) : zoneByKey(key);
   if (!zone) return;
   syncCap = zone.world === 3 ? zone.cap : null;
+  swordCap = zone === DUNGEON2 || key.startsWith("boss2:") ? DUNGEON2_SWORD_CAP : null;
   const arm = armorSnapshot();
   const hp = Math.round((myHp() + (armorUnlocked() ? armorHpTotal() : 0)) * (1 + treeStats().hp / 100));
   run = {
@@ -11919,7 +11923,7 @@ function frame(t) {
 function endRun(dead) {
   if (!run || run.over) return;
   run.over = true;
-  syncCap = null;
+  syncCap = null; swordCap = null;
   if (run.chal && chalReal) {   // 도전 끝: 진짜 저장으로 되돌리고 기록
     state = chalReal; chalReal = null;
     const c = run.chal, rec = chalRec(c.def.id);
