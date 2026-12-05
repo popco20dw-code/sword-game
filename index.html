@@ -859,6 +859,14 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 .arche-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .arche-acts span { width: 100%; font-size: 12px; opacity: .75; }
 .arche-acts button { flex: 1; min-width: 48px; padding: 8px 0; border-radius: 10px; }
+#mine-cv { width: 100%; max-width: 460px; aspect-ratio: 460 / 560; height: auto; display: block; margin: 8px auto 0; border-radius: 12px; touch-action: none; user-select: none; -webkit-user-select: none; background: #120c08; }
+.mx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mx-head b { font-family: var(--display); font-size: 20px; }
+.mx-head span { color: var(--muted); font-size: 13px; }
+.mx-ctl { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.mx-ctl button { min-height: 44px; padding: 0 18px; }
+.mx-ctl .primary { flex: 1; max-width: 300px; }
+.mx-result { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,210,74,.08); border: 1px solid rgba(255,210,74,.35); font-size: 14px; line-height: 1.6; text-align: center; }
 </style>
 
 <main>
@@ -964,13 +972,16 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
   </div>
 
   <section class="anvil" id="mine" role="tabpanel" aria-labelledby="tab-mine" hidden>
-    <p class="mine-hint">1회 채굴 <b id="per-rock">10 G</b> · 가끔 황금 광맥(골드 ×20)</p>
-    <div class="rock-field" id="rock-field">
-      <button class="rock" id="rock" aria-label="돌 캐기">
-        <span id="rock-art" aria-hidden="true"></span>
-      </button>
+    <div class="mx-head"><b>갱도 탐험</b><span id="mx-best"></span></div>
+    <p class="mine-hint">끌기: 파기·이동 · 등불이 꺼지기 전에 지상 복귀 · 기절하면 절반만</p>
+    <canvas id="mine-cv" aria-label="갱도. 끌어서 파고 이동합니다."></canvas>
+    <div class="mx-ctl">
+      <button class="primary" id="mx-start">탐험 시작</button>
+      <button id="mx-dyn" hidden>폭약</button>
+      <button id="mx-quit" hidden>포기</button>
     </div>
-    <div class="mined" id="mined">지금까지 0번 캤습니다</div>
+    <div class="mx-result" id="mx-result" hidden></div>
+    <div class="mined" id="mined"></div>
     <div class="perk" id="oil-left" hidden></div>
     <div class="mats" id="mats"></div>
     <div class="synth" id="synth"></div>
@@ -1057,7 +1068,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v228";
+const GAME_VERSION = "v229";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1387,7 +1398,7 @@ const SHOP = [
   { key: "stone", name: "행운의 숫돌", price: 800,
     desc: `강화 한 번의 성공 확률을 ${STONE_BONUS}%p 올립니다. 대장간에서 '숫돌 사용'을 켠 동안만 소모돼요.` },
   { key: "oil", name: "곡괭이 기름", price: 1500,
-    desc: `광산에서 다음 ${OIL_CLICKS}번 캘 때 얻는 골드가 2배가 됩니다.` },
+    desc: `갱도 탐험에서 다음 금 덩어리 ${OIL_CLICKS}개의 골드 ×2` },
 ];
 const emptyInv = () => ({ noBreak: 0, noDrop: 0, stone: 0, half: 0 });
 
@@ -1425,7 +1436,7 @@ const minerCost = n => 20000 * Math.pow(2, n);
 const MINE_HAND = 1.6;
 const perRock = () => Math.round(rockGold() * MINE_HAND) * (state.oil > 0 ? 2 : 1);
 
-let state = { gold: START_GOLD, sword: 0, pick: 0, mined: 0, log: [], inv: emptyInv(), oil: 0, useHalf: false, shopV: 2, merchant: null,
+let state = { gold: START_GOLD, sword: 0, pick: 0, mined: 0, mineBest: 0, dyn: 0, log: [], inv: emptyInv(), oil: 0, useHalf: false, shopV: 2, merchant: null,
               mats: emptyMats(), runes: 0, skills: {}, equip: [null, null, null, null, null], chars: { adventurer: true }, char: "adventurer", miners: 0, lastTick: 0, dungeonBest: 0, dungeonClears: 0, dungeon2Best: 0, dungeon2Clears: 0,
   xp: 0, mlv: 1, traits: { str: 0, vit: 0, dex: 0, luck: 0 }, quest: 0, bossKills: {}, ended: false,
               best: 0, nickname: "", friends: [], savedAt: 0, armor: emptyArmor(), coupons: [], questV: QUEST_VER, charLv: {}, shards: {}, souls: 0, ctickets: 0, ctPity: 0, ctPts: 1, cpulls: 0, charV: CHAR_V, astones: 0, armorV: ARMOR_V, tree: {}, pity: { sword: 0, pick: 0 }, w3: { best: {}, chests: {}, mark: {} } };
@@ -1661,7 +1672,7 @@ function gainXp(n) {
 const bossGoal = (zone, mat) => () => [(state.bossKills[zone] || 0) > 0 || state.mats[mat] > 0 ? 1 : 0, 1];
 const QUESTS = [
   { text: "검을 +5까지 강화하기", prog: () => [state.best, 5], reward: { gold: 3000 } },
-  { text: "광산에서 돌 50번 캐기", prog: () => [state.mined, 50], reward: { gold: 3200 } },
+  { text: "광산에서 블록 50개 캐기", prog: () => [state.mined, 50], reward: { gold: 3200 } },
   { text: "곡괭이를 +5까지 강화하기", prog: () => [state.pick, 5], reward: { gold: 5000 } },
   { text: "초원에서 슬라임 킹 처치하기", prog: bossGoal("field", "crown"), reward: { runes: 5, tickets: 1 } },
   { text: "스킬 하나 배우기", prog: () => [Object.keys(state.skills).length, 1], reward: { runes: 5 } },
@@ -1750,7 +1761,7 @@ function showEnding(n = 1) {
   }
   $("ending-text").innerHTML =
     `킹 드래곤이 쓰러지고, 대장간의 이름이 온 대륙에 퍼졌습니다.<br>그때 하늘에서 별이 떨어지며 <b>월드 2</b>로 가는 길이 열렸습니다.<br><br>` +
-    `최고 검 <b>+${state.best}</b> · 곡괭이 <b>+${state.pick}</b> · 장인 <b>Lv ${state.mlv}</b><br>캔 돌 <b>${state.mined.toLocaleString("ko-KR")}</b>개` +
+    `최고 검 <b>+${state.best}</b> · 곡괭이 <b>+${state.pick}</b> · 장인 <b>Lv ${state.mlv}</b><br>캔 블록 <b>${state.mined.toLocaleString("ko-KR")}</b>개` +
     `<br><br>사냥터 → <b>월드 2</b>에서 검 +125를 향한 여정이 이어집니다. 월드 1 보스 던전은 언제든 도전할 수 있어요.`;
   $("ending").hidden = false;
 }
@@ -1821,8 +1832,6 @@ function render() {
   $("artbox").style.setProperty("--c", color);
   $("artbox").style.setProperty("--rays", Math.min(1, Math.max(0, (t - 3) / 6)).toFixed(2));
   for (const k of Object.keys(ITEMS)) paint($("side-art-" + k), k, tierIndex(state[k], ITEMS[k]));
-  const rockKey = String(MATS.filter(mt => state.pick >= mt.req).length + (state.pick >= RUNE_REQ));
-  if ($("rock-art").dataset.key !== rockKey) { $("rock-art").dataset.key = rockKey; $("rock-art").innerHTML = rockSvg(); }
   art.style.filter = t >= 2 ? `drop-shadow(0 0 ${Math.min(6 + lv, 30)}px ${color})` : "none";
 
   $("level").textContent = "+" + lv;
@@ -1857,17 +1866,16 @@ function render() {
   $("enhance").disabled = maxed || state.gold < item.cost(lv) || !matsOk(need);
   $("enhance").classList.add("only");
 
-  $("per-rock").textContent = won(perRock());
-  $("rock").setAttribute("aria-label", `돌 캐기 (+${perRock()} G)`);
-  if (!$("mined").classList.contains("ac-lock")) $("mined").textContent = `지금까지 ${state.mined.toLocaleString("ko-KR")}번 캤습니다`;
+  $("mined").textContent = `캔 블록 ${state.mined.toLocaleString("ko-KR")}개`;
+  renderMine();
   $("oil-left").hidden = state.oil <= 0;
-  $("oil-left").textContent = `곡괭이 기름 효과: ${state.oil}번 남음`;
+  $("oil-left").textContent = `곡괭이 기름: 금 덩어리 ${state.oil}개 골드 ×2`;
   $("mats").innerHTML = MATS.map(m => {
     const c = matChance(m);
     return `<div class="${c ? "" : "locked"}">
       <i style="background:${m.color}"></i>
       <b>${m.name}</b> <span class="cnt">${state.mats[m.key]}개</span>
-      <small>${c ? `확률 ${+c.toFixed(2)}%` : `곡괭이 +${m.req}부터`}</small>
+      <small>${c ? `깊이 ${MN_ORE_DEPTH[m.key] * MN_M}m부터` : `곡괭이 +${m.req}부터`}</small>
     </div>`;
   }).join("");
 
@@ -1875,7 +1883,7 @@ function render() {
   $("mats").innerHTML += `<div class="${rc ? "" : "locked"}">
       <i style="background:#b8a8ff"></i>
       <b>룬석</b> <span class="cnt">${state.runes}개</span>
-      <small>${rc ? `확률 ${+rc.toFixed(2)}%` : `곡괭이 +${RUNE_REQ}부터`}</small>
+      <small>${rc ? `깊이 ${MN_ORE_DEPTH.rune * MN_M}m부터` : `곡괭이 +${RUNE_REQ}부터`}</small>
     </div>`;
 
   const mn = state.miners, mc = minerCost(mn);
@@ -2310,7 +2318,6 @@ function showItem(name) {
 }
 
 $("enhance").addEventListener("click", enhance);
-$("rock").addEventListener("click", mine);
 $("journey").addEventListener("click", e => {
   const t = e.target.closest("[data-trait]");
   if (e.target.closest("[data-claim]")) claimQuest();
@@ -12536,7 +12543,319 @@ w3BossMode = function (m, dt, done) {
   }
   return _w3BossMode4(m, dt, done);
 };
-const fresh = () => ({ gold: START_GOLD, sword: 0, pick: 0, mined: 0, log: [], inv: emptyInv(), oil: 0, useHalf: false, shopV: 2, merchant: null,
+// ══════════ 광산 · 갱도 탐험 (v229) ══════════
+// 옆에서 본 땅속 격자를 끌어서 파 내려간다. 등불 기름이 다 떨어지기 전에 지상으로 돌아오면 캔 것을 모두 가져가고,
+// 기름이 바닥나면 기절해서 절반만 가져간다. 깊을수록 좋은 광석, 그만큼 위험(가스·지하수·낙석)도 많다.
+const MN_COLS = 9, MN_CELL = W / MN_COLS, MN_H = 560, MN_M = 2;   // 한 칸 = 깊이 2m
+const MN_OIL_DRAIN = 0.9, MN_OIL_DIG = 0.2;                         // 초당 기름 감소 · 블록 하나 팔 때 추가 감소
+const MN_BLOCKS = {   // h: 단단함, req: 필요한 곡괭이 단계
+  dirt:    { h: 1, req: 0,  c: "#7a5534", c2: "#8c6440" },
+  stone:   { h: 2, req: 0,  c: "#6b6a70", c2: "#7d7c82" },
+  hard:    { h: 4, req: 10, c: "#4a4f63", c2: "#5a6078" },
+  obsid:   { h: 7, req: 25, c: "#2a2138", c2: "#3a2e4e" },
+  boulder: { h: 3, req: 0,  c: "#8a8478", c2: "#a39d90" },
+};
+const MN_ORES = {
+  gold:    { name: "금 덩어리", col: "#ffd24a" },
+  ruby:    { name: "루비", col: "#ff6b81" },
+  diamond: { name: "다이아몬드", col: "#9ff3ff" },
+  star:    { name: "별의 파편", col: "#ffc6f0" },
+  rune:    { name: "룬석", col: "#b8a8ff" },
+  dyn:     { name: "폭약", col: "#ff7a3d" },
+  chest:   { name: "보물 상자", col: "#e8b04a" },
+};
+const MN_ORE_DEPTH = { ruby: 4, diamond: 10, star: 20, rune: 8, dyn: 8, chest: 15 };   // 나오기 시작하는 칸
+let mx = null, mxCv = null, mxG = null, mxDir = null, mxPtr = null, mxLast = 0, mxRaf = 0, mxResult = null;
+const mxDigSpeed = () => 1 + state.pick * 0.03;
+const mxGemP = k => { const m = MATS.find(x => x.key === k); return m ? matChance(m) * MN_GEM_MUL / 100 : 0; };
+const MN_GEM_MUL = 1.3, MN_GOLD_P = 0.16, MN_NUGGET = d => 7 + d * 0.45;   // 보석 확률 배율(누르던 시절 확률 기준) · 금 덩어리 확률 · 금 덩어리 값(돌 하나 골드의 배수)
+
+function mxGenRow(y) {
+  const row = [];
+  for (let x = 0; x < MN_COLS; x++) {
+    if (y === 0) { row.push({ b: "air" }); continue; }
+    const d = y, r = Math.random();
+    let b = "dirt";
+    const pStone = clamp(0.15 + d / 50, 0, 0.55), pHard = clamp((d - 10) / 45, 0, 0.3), pObs = clamp((d - 26) / 50, 0, 0.3);
+    if (r < pObs) b = "obsid"; else if (r < pObs + pHard) b = "hard"; else if (r < pObs + pHard + pStone) b = "stone";
+    const cell = { b };
+    if (d > 4 && Math.random() < 0.06) { cell.b = "air"; row.push(cell); continue; }          // 빈 굴
+    if (d > 5 && Math.random() < 0.035) { cell.b = "boulder"; row.push(cell); continue; }     // 낙석 바위
+    const o = Math.random();
+    let acc = 0;
+    const pick = (k, p) => { if (cell.ore || d < (MN_ORE_DEPTH[k] ?? 0)) return; acc += p; if (o < acc) cell.ore = k; };
+    pick("chest", 0.006);
+    pick("dyn", 0.022);
+    pick("star", mxGemP("star"));
+    pick("diamond", mxGemP("diamond"));
+    pick("ruby", mxGemP("ruby"));
+    pick("rune", runeChance() * MN_GEM_MUL / 100);
+    pick("gold", MN_GOLD_P + Math.min(0.06, d * 0.0015));
+    if (!cell.ore) { const hz = Math.random(); if (d >= 6 && hz < 0.045) cell.haz = "gas"; else if (d >= 10 && hz < 0.075) cell.haz = "water"; }
+    cell.seed = Math.random();
+    row.push(cell);
+  }
+  if (y === 1) row.forEach(c => { c.b = "dirt"; c.haz = null; });
+  return row;
+}
+const mxCell = (x, y) => { if (y < 0 || x < 0 || x >= MN_COLS) return null; while (mx.grid.length <= y) mx.grid.push(mxGenRow(mx.grid.length)); return mx.grid[y][x]; };
+
+function mxStart() {
+  mx = { grid: [], px: 4, py: 0, rx: 4, ry: 0, act: null, oil: 100, t: 0, cam: -MN_CELL * 2, left: false, depth: 0,
+         haul: { gold: 0, ruby: 0, diamond: 0, star: 0, runes: 0, dyn: 0 }, dug: 0, fx: [], parts: [], stun: 0, shake: 0, over: false, warnT: 0 };
+  for (let y = 0; y < 16; y++) mxCell(0, y);
+  mxResult = null;
+  sfx("learn");
+  renderMine();
+}
+function mxFloat(x, y, text, col) { mx.fx.push({ x: (x + 0.5) * MN_CELL, y: (y + 0.3) * MN_CELL, text, col, t: 1.1 }); }
+function mxBurst(x, y, col, n = 8) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 90; mx.parts.push({ x: (x + 0.5) * MN_CELL, y: (y + 0.5) * MN_CELL, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, t: 0.6, col }); } }
+function mxOil(n, text) { mx.oil = Math.max(0, mx.oil - n); if (text) mxFloat(mx.px, mx.py - 0.6, text, "#ff8f8f"); }
+
+// 블록을 다 팠을 때: 광석 줍기, 위험 발동
+function mxDug(x, y, quiet) {
+  const c = mxCell(x, y);
+  if (!c || c.b === "air") return;
+  const d = y;
+  mx.dug++;
+  if (c.ore) {
+    const k = c.ore;
+    if (k === "gold") { let g = Math.round(rockGold() * MN_NUGGET(d)); if (state.oil > 0) { g *= 2; state.oil--; } mx.haul.gold += g; mxFloat(x, y, "+" + won(g), "#ffd24a"); }
+    else if (k === "chest") { const g = Math.round(rockGold() * 60); mx.haul.gold += g; mx.haul.runes += 1; const gem = d >= 20 ? "star" : d >= 10 ? "diamond" : "ruby"; mx.haul[gem] += 2; mxFloat(x, y, `보물 상자! +${won(g)}`, "#e8b04a"); sfx("vein"); }
+    else if (k === "rune") { mx.haul.runes++; mxFloat(x, y, "+룬석", MN_ORES.rune.col); }
+    else { mx.haul[k]++; mxFloat(x, y, "+" + MN_ORES[k].name, MN_ORES[k].col); }
+    if (k !== "chest") sfx(k === "gold" ? "rock" : "gem");
+    mxBurst(x, y, MN_ORES[k].col, 10);
+  } else if (!quiet) sfx("rock");
+  if (c.haz === "gas" && !quiet) {   // 가스 폭발: 주변 3×3이 무너지고 등불이 크게 줄어듦 (그 안의 광석은 사라짐)
+    c.haz = null; c.b = "air"; c.ore = null;
+    for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) { const n = mxCell(xx, yy); if (n && yy > 0 && n.b !== "air") { n.b = "air"; n.ore = null; n.haz = null; } }
+    mxOil(18, "가스 폭발! 등불 −18"); mx.shake = 0.4; sfx("boom"); mxBurst(x, y, "#9be05a", 22); return;
+  }
+  if (c.haz === "water" && !quiet) { mxOil(10, "지하수! 등불 −10"); sfx("freeze"); mxBurst(x, y, "#6fb8ff", 16); }
+  c.b = "air"; c.ore = null; c.haz = null;
+}
+function mxUseDyn() {
+  if (!mx || mx.over || (state.dyn || 0) <= 0) return;
+  state.dyn--;
+  for (let yy = mx.py - 1; yy <= mx.py + 1; yy++) for (let xx = mx.px - 1; xx <= mx.px + 1; xx++) { if (yy <= 0) continue; const c = mxCell(xx, yy); if (c && c.b !== "air") { c.haz = null; mxDug(xx, yy, true); } }
+  mx.shake = 0.35; sfx("boom"); mxBurst(mx.px, mx.py, "#ff7a3d", 26);
+  commit(); renderMine();
+}
+function mxEnd(fainted) {
+  if (!mx || mx.over) return;
+  mx.over = true;
+  const k = fainted ? 0.5 : 1, h = mx.haul, got = {};
+  for (const key of ["gold", "ruby", "diamond", "star", "runes", "dyn"]) got[key] = Math.floor(h[key] * k);
+  state.gold += got.gold; state.mats.ruby += got.ruby; state.mats.diamond += got.diamond; state.mats.star += got.star;
+  state.runes += got.runes; state.dyn = (state.dyn || 0) + got.dyn;
+  state.mined += mx.dug; gainXp(mx.dug);
+  const depth = mx.depth * MN_M;
+  const rec = depth > (state.mineBest || 0);
+  state.mineBest = Math.max(state.mineBest || 0, depth);
+  state.log.unshift({ text: `갱도 탐험 ${depth}m${fainted ? " · 기절" : ""}`, delta: "+" + won(got.gold) });
+  mxResult = { got, depth, fainted, rec };
+  sfx(fainted ? "fail" : "fanfare");
+  commit();
+  mx = null;
+  renderMine();
+}
+
+function mxStep(dt) {
+  if (!mx || mx.over) return;
+  mx.t += dt;
+  if (mx.stun > 0) mx.stun -= dt;
+  if (mx.shake > 0) mx.shake -= dt;
+  mx.oil -= dt * MN_OIL_DRAIN * (mx.py > 35 ? 1.3 : mx.py > 20 ? 1.15 : 1) * (mx.py > 0 ? 1 : 0.4);
+  if (mx.oil <= 0) { mx.oil = 0; return mxEnd(true); }
+  // 행동: 이동 또는 파기
+  const a = mx.act;
+  if (a) {
+    a.t += dt;
+    if (a.t >= a.max) {
+      if (a.type === "dig") { mxDug(a.tx, a.ty); if (mx.over) return; if (mxCell(a.tx, a.ty)?.b === "air") { mx.act = { type: "move", tx: a.tx, ty: a.ty, t: 0, max: 0.12 }; return; } }
+      else { mx.px = a.tx; mx.py = a.ty; if (mx.py > 0) mx.left = true; mx.depth = Math.max(mx.depth, mx.py); }
+      mx.act = null;
+      if (mx.left && mx.py === 0) return mxEnd(false);   // 지상으로 돌아옴
+    }
+  } else if (mxDir && !(mx.stun > 0)) {
+    const tx = mx.px + mxDir[0], ty = mx.py + mxDir[1], c = mxCell(tx, ty);
+    if (c && ty >= 0) {
+      if (c.b === "air") mx.act = { type: "move", tx, ty, t: 0, max: 0.12 };
+      else {
+        const B = MN_BLOCKS[c.b];
+        if (state.pick < B.req) { if (mx.warnT <= 0) { mxFloat(tx, ty, `곡괭이 +${B.req} 필요`, "#ff8f8f"); mx.warnT = 1; } }
+        else { mx.act = { type: "dig", tx, ty, t: 0, max: (0.2 + B.h * 0.28) / mxDigSpeed() }; mx.oil -= MN_OIL_DIG; }
+      }
+    }
+  }
+  if (mx.warnT > 0) mx.warnT -= dt;
+  // 낙석: 아래가 비면 흔들리다 떨어짐. 나에게 떨어지면 등불이 줄고 잠깐 기절
+  for (let y = Math.max(1, mx.py - 10); y < Math.min(mx.grid.length - 1, mx.py + 12); y++) for (let x = 0; x < MN_COLS; x++) {
+    const c = mx.grid[y][x];
+    if (c.b !== "boulder") continue;
+    const below = mx.grid[y + 1][x], playerBelow = mx.px === x && mx.py === y + 1;
+    if (below.b === "air") {
+      c.wob = (c.wob || 0) + dt;
+      if (c.wob > 0.6) {
+        c.fallT = (c.fallT || 0) + dt;
+        if (c.fallT > 0.1) {
+          c.fallT = 0;
+          if (playerBelow) { mx.grid[y][x] = { b: "air" }; mxOil(12, "낙석! 등불 −12"); mx.stun = 0.6; mx.shake = 0.3; sfx("boom"); mxBurst(x, y + 1, "#a39d90", 14); }
+          else { mx.grid[y + 1][x] = { ...c, wob: 0.6 }; mx.grid[y][x] = { b: "air" }; }
+        }
+      }
+    } else c.wob = 0;
+  }
+  // 보이는 위치
+  const tx = mx.act?.type === "move" ? mx.act.tx : mx.px, ty = mx.act?.type === "move" ? mx.act.ty : mx.py, k = mx.act?.type === "move" ? mx.act.t / mx.act.max : 1;
+  mx.rx = mx.px + (tx - mx.px) * k; mx.ry = mx.py + (ty - mx.py) * k;
+  mx.cam += ((mx.ry + 0.5) * MN_CELL - MN_H * 0.42 - mx.cam) * Math.min(1, dt * 6);
+  for (const f of mx.fx) { f.t -= dt; f.y -= 22 * dt; }
+  mx.fx = mx.fx.filter(f => f.t > 0);
+  for (const p of mx.parts) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; }
+  mx.parts = mx.parts.filter(p => p.t > 0);
+}
+
+function mxDraw() {
+  const g = mxG, t = performance.now() / 1000;
+  if (!g) return;
+  const M = mx || mxPreview();
+  g.save();
+  g.fillStyle = "#120c08"; g.fillRect(0, 0, W, MN_H);
+  if (M.shake > 0) g.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+  g.translate(0, -M.cam);
+  const y0 = Math.max(0, Math.floor(M.cam / MN_CELL) - 1), y1 = Math.floor((M.cam + MN_H) / MN_CELL) + 1;
+  // 하늘과 지상
+  if (y0 === 0) {
+    const sky = g.createLinearGradient(0, -MN_CELL * 3, 0, MN_CELL); sky.addColorStop(0, "#2a3a6a"); sky.addColorStop(1, "#e8a860");
+    g.fillStyle = sky; g.fillRect(0, -MN_CELL * 3, W, MN_CELL * 4);
+    g.fillStyle = "#3a2a1a"; g.fillRect(W - 120, MN_CELL * 0.1, 90, MN_CELL * 0.9); g.fillStyle = "#c0503a"; g.beginPath(); g.moveTo(W - 130, MN_CELL * 0.15); g.lineTo(W - 75, -MN_CELL * 0.5); g.lineTo(W - 20, MN_CELL * 0.15); g.fill();
+    g.fillStyle = "#ffd28a"; g.fillRect(W - 90, MN_CELL * 0.45, 18, 18);
+    g.fillStyle = "#4a8a3a"; g.fillRect(0, MN_CELL - 6, W, 8);
+  }
+  for (let y = Math.max(1, y0); y <= y1; y++) {
+    const row = y < M.grid.length ? M.grid[y] : null;
+    if (!row) continue;
+    for (let x = 0; x < MN_COLS; x++) {
+      const c = row[x], X = x * MN_CELL, Y = y * MN_CELL;
+      if (c.b === "air") { g.fillStyle = "#1e150e"; g.fillRect(X, Y, MN_CELL + 0.5, MN_CELL + 0.5); continue; }
+      const B = MN_BLOCKS[c.b];
+      const wob = c.b === "boulder" && c.wob > 0 ? Math.sin(t * 40) * 2 : 0;
+      g.fillStyle = B.c; g.fillRect(X + wob, Y, MN_CELL + 0.5, MN_CELL + 0.5);
+      g.fillStyle = B.c2; g.fillRect(X + wob + 3, Y + 3, MN_CELL - 6, MN_CELL * 0.35);
+      g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(X + wob, Y + MN_CELL - 5, MN_CELL, 5);
+      const s = c.seed ?? 0.5;
+      g.fillStyle = "rgba(0,0,0,.18)"; for (let i = 0; i < 3; i++) g.fillRect(X + ((s * 97 + i * 31) % 1) * (MN_CELL - 8) + 4, Y + ((s * 53 + i * 17) % 1) * (MN_CELL - 8) + 4, 4, 3);
+      if (c.b === "boulder") { g.fillStyle = "#c8c2b4"; g.beginPath(); g.arc(X + MN_CELL / 2 + wob, Y + MN_CELL / 2, MN_CELL * 0.36, 0, 6.28); g.fill(); g.fillStyle = "rgba(0,0,0,.2)"; g.beginPath(); g.arc(X + MN_CELL / 2 + wob + 4, Y + MN_CELL / 2 + 4, MN_CELL * 0.3, 0, 6.28); g.fill(); }
+      if (c.ore) {   // 광석: 블록 안에 박힌 보석 모양
+        const col = MN_ORES[c.ore].col, cx = X + MN_CELL * (0.3 + s * 0.4), cy = Y + MN_CELL * (0.35 + (s * 7 % 1) * 0.3);
+        if (c.ore === "chest") { g.fillStyle = "#8a5a2a"; g.fillRect(cx - 11, cy - 7, 22, 15); g.fillStyle = col; g.fillRect(cx - 11, cy - 3, 22, 3); g.fillRect(cx - 2, cy - 2, 4, 5); }
+        else if (c.ore === "dyn") { g.fillStyle = "#c0303a"; g.fillRect(cx - 9, cy - 5, 18, 10); g.strokeStyle = "#ffd24a"; g.lineWidth = 2; g.beginPath(); g.moveTo(cx + 9, cy); g.lineTo(cx + 14, cy - 6); g.stroke(); }
+        else for (let i = 0; i < 3; i++) { g.fillStyle = col; g.beginPath(); const ox = cx + (i - 1) * 8, oy = cy + (i % 2) * 6; g.moveTo(ox, oy - 6); g.lineTo(ox + 5, oy); g.lineTo(ox, oy + 6); g.lineTo(ox - 5, oy); g.fill(); }
+      }
+      if (c.haz === "gas") { g.fillStyle = "rgba(155,224,90,.5)"; for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i / 3 + s) % 1; g.beginPath(); g.arc(X + MN_CELL * (0.25 + i * 0.25), Y + MN_CELL * (1 - k), 2.5, 0, 6.28); g.fill(); } }
+      if (c.haz === "water") { g.fillStyle = "rgba(80,150,230,.35)"; g.fillRect(X + 4, Y + MN_CELL * 0.55, MN_CELL - 8, MN_CELL * 0.3); }
+      if (M.act?.type === "dig" && M.act.tx === x && M.act.ty === y) {   // 금 가는 모습
+        const k = M.act.t / M.act.max; g.strokeStyle = `rgba(20,12,6,${0.5 + 0.5 * k})`; g.lineWidth = 2;
+        g.beginPath(); for (let i = 0; i < 4 * k + 1; i++) { const a = i * 1.7 + s * 6; g.moveTo(X + MN_CELL / 2, Y + MN_CELL / 2); g.lineTo(X + MN_CELL / 2 + Math.cos(a) * MN_CELL * 0.45 * k, Y + MN_CELL / 2 + Math.sin(a) * MN_CELL * 0.45 * k); } g.stroke();
+      }
+    }
+  }
+  // 광부
+  const PX = (M.rx + 0.5) * MN_CELL, PY = (M.ry + 0.5) * MN_CELL;
+  const face = M.act ? Math.atan2(M.act.ty - M.py, M.act.tx - M.px) : Math.PI / 2;
+  g.save(); g.translate(PX, PY); g.scale(1.45, 1.45); drawCharacter(g, state.char, 0, 0, P_R, face, t, M.stun > 0); g.restore();
+  if (M.act?.type === "dig") { const sw = Math.sin(M.act.t / M.act.max * Math.PI * 3); g.strokeStyle = "#c8c8d0"; g.lineWidth = 4; g.beginPath(); g.moveTo(PX, PY); g.lineTo(PX + Math.cos(face + sw * 0.6) * 26, PY + Math.sin(face + sw * 0.6) * 26); g.stroke(); }
+  // 어둠: 등불 빛 밖은 깜깜 (지하만)
+  if (M.cam + MN_H > MN_CELL) {
+    const R = 70 + M.oil * 1.5, gr = g.createRadialGradient(PX, PY, R * 0.25, PX, PY, R);
+    gr.addColorStop(0, "rgba(10,6,3,0)"); gr.addColorStop(0.75, "rgba(10,6,3,.55)"); gr.addColorStop(1, "rgba(10,6,3,.94)");
+    g.save(); g.beginPath(); g.rect(0, MN_CELL, W, Math.max(0, M.cam + MN_H - MN_CELL)); g.clip();
+    g.fillStyle = gr; g.fillRect(0, M.cam, W, MN_H); g.restore();
+    // 어둠 속에서도 광석은 살짝 반짝임
+    for (let y = Math.max(1, y0); y <= y1 && y < M.grid.length; y++) for (let x = 0; x < MN_COLS; x++) {
+      const c = M.grid[y][x]; if (!c.ore || c.ore === "gold") continue;
+      const cx = (x + 0.5) * MN_CELL, cy = (y + 0.5) * MN_CELL, dd = Math.hypot(cx - PX, cy - PY);
+      if (dd < R || dd > R + 110) continue;
+      const tw = 0.5 + 0.5 * Math.sin(t * 3 + x * 7 + y); g.fillStyle = MN_ORES[c.ore].col; g.globalAlpha = 0.25 + 0.45 * tw; g.fillRect(cx - 1.5, cy - 1.5, 3, 3); g.globalAlpha = 1;
+    }
+  }
+  for (const p of M.parts) { g.globalAlpha = Math.max(0, p.t / 0.6); g.fillStyle = p.col; g.fillRect(p.x - 2, p.y - 2, 4, 4); }
+  g.globalAlpha = 1;
+  g.textAlign = "center"; g.font = "bold 13px sans-serif";
+  for (const f of M.fx) { g.globalAlpha = Math.min(1, f.t * 2); g.fillStyle = "#000"; g.fillText(f.text, f.x + 1, f.y + 1); g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); }
+  g.globalAlpha = 1;
+  g.restore();
+  // 화면 위 정보
+  if (mx) {
+    g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, 0, W, 34);
+    const ok = mx.oil / 100; g.fillStyle = "#3a2a1a"; g.fillRect(10, 11, 120, 12); g.fillStyle = ok > 0.3 ? "#ffcf5a" : "#ff6a4a"; g.fillRect(10, 11, 120 * ok, 12);
+    g.strokeStyle = "#ffe9a8"; g.lineWidth = 1; g.strokeRect(10, 11, 120, 12);
+    g.textAlign = "left"; g.font = "bold 13px sans-serif"; g.fillStyle = "#fff6d8"; g.fillText(`🪔 ${Math.ceil(mx.oil)}`, 136, 22);
+    g.fillText(`깊이 ${mx.py * MN_M}m`, 196, 22);
+    g.textAlign = "right"; g.fillStyle = "#ffd24a"; g.fillText(won(mx.haul.gold), W - 10, 22);
+    const gems = [["ruby", "#ff6b81"], ["diamond", "#9ff3ff"], ["star", "#ffc6f0"], ["runes", "#b8a8ff"], ["dyn", "#ff7a3d"]].filter(([k]) => mx.haul[k]);
+    g.textAlign = "left"; let gx = 10;
+    for (const [k, col] of gems) { g.fillStyle = col; g.fillRect(gx, 42, 8, 8); g.fillStyle = "#fff6d8"; g.font = "bold 12px sans-serif"; g.fillText(mx.haul[k], gx + 11, 50); gx += 38; }
+    if (mx.left && mx.py > 0 && mx.oil < 30) { g.textAlign = "center"; g.fillStyle = "#ff8f8f"; g.font = "bold 14px sans-serif"; g.fillText("등불이 꺼져 가요! 지상으로", W / 2, MN_H - 14); }
+  }
+}
+// 탐험 전 미리 보기: 지상과 입구
+let mxPrev = null;
+function mxPreview() {
+  if (!mxPrev) { const saved = mx; mx = { grid: [] }; for (let y = 0; y < 14; y++) mxCell(0, y); mxPrev = { grid: mx.grid, rx: 4, ry: 0, px: 4, py: 0, cam: -MN_CELL * 2, oil: 100, fx: [], parts: [], act: null }; mx = saved; }
+  return mxPrev;
+}
+function mxLoop(now) {
+  mxRaf = requestAnimationFrame(mxLoop);
+  const dt = Math.min(0.05, (now - (mxLast || now)) / 1000); mxLast = now;
+  if ($("mine").hidden) return;
+  mxStep(dt);
+  mxDraw();
+}
+function mxSetup() {
+  mxCv = $("mine-cv");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  mxCv.width = W * dpr; mxCv.height = MN_H * dpr;
+  mxG = mxCv.getContext("2d"); mxG.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+  mxCv.addEventListener("pointerdown", e => { if (!mx) return; e.preventDefault(); mxCv.setPointerCapture?.(e.pointerId); mxPtr = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false }; });
+  mxCv.addEventListener("pointermove", e => { if (!mxPtr) return; const dx = e.clientX - mxPtr.x, dy = e.clientY - mxPtr.y; if (Math.hypot(dx, dy) > 14) { mxPtr.moved = true; mxDir = dirOf(dx, dy); } });
+  const up = e => {
+    if (mxPtr && !mxPtr.moved && mx) {   // 짧게 누르면 누른 쪽으로 한 칸
+      const r = mxCv.getBoundingClientRect(), sx = (e.clientX - r.left) * W / r.width, sy = (e.clientY - r.top) * MN_H / r.height + mx.cam;
+      const dx = sx - (mx.px + 0.5) * MN_CELL, dy = sy - (mx.py + 0.5) * MN_CELL;
+      if (Math.hypot(dx, dy) > MN_CELL * 0.4) { mxDir = dirOf(dx, dy); setTimeout(() => { if (!mxPtr) mxDir = null; }, 60); }
+    } else mxDir = null;
+    mxPtr = null;
+  };
+  mxCv.addEventListener("pointerup", up); mxCv.addEventListener("pointercancel", () => { mxPtr = null; mxDir = null; });
+  const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
+  window.addEventListener("keydown", e => { if (!mx || $("mine").hidden || e.target.closest("input,textarea")) return; if (KEYS[e.code]) { e.preventDefault(); mxDir = KEYS[e.code]; } if (e.code === "KeyE" && !e.repeat) mxUseDyn(); });
+  window.addEventListener("keyup", e => { if (KEYS[e.code] && mxDir && KEYS[e.code][0] === mxDir[0] && KEYS[e.code][1] === mxDir[1]) mxDir = null; });
+  $("mx-start").addEventListener("click", () => { if (!mx) mxStart(); });
+  $("mx-dyn").addEventListener("click", mxUseDyn);
+  $("mx-quit").addEventListener("click", () => { if (mx && confirm("지금 나가면 캔 것의 절반만 가져가요. 나갈까요?")) mxEnd(true); });
+  mxRaf = requestAnimationFrame(mxLoop);
+}
+function renderMine() {
+  if (!$("mx-start")) return;
+  const run_ = !!mx;
+  $("mx-start").hidden = run_;
+  $("mx-dyn").hidden = !run_; $("mx-quit").hidden = !run_;
+  $("mx-dyn").textContent = `폭약 (${state.dyn || 0})`;
+  $("mx-dyn").disabled = !(state.dyn > 0);
+  $("mx-best").textContent = `최고 깊이 ${state.mineBest || 0}m · 폭약 ${state.dyn || 0}개`;
+  const R = mxResult;
+  $("mx-result").hidden = !R;
+  if (R) {
+    const parts = [`골드 +${won(R.got.gold)}`].concat([["ruby", "루비"], ["diamond", "다이아몬드"], ["star", "별의 파편"], ["runes", "룬석"], ["dyn", "폭약"]].filter(([k]) => R.got[k]).map(([k, n]) => `${n} +${R.got[k]}`));
+    $("mx-result").innerHTML = `<b>${R.fainted ? "기절 · 절반만 가져옴" : "지상 복귀!"}</b> 깊이 ${R.depth}m${R.rec ? " · 최고 기록!" : ""}<br>${parts.join(" · ")}`;
+  }
+}
+
+const fresh = () => ({ gold: START_GOLD, sword: 0, pick: 0, mined: 0, mineBest: 0, dyn: 0, log: [], inv: emptyInv(), oil: 0, useHalf: false, shopV: 2, merchant: null,
                        mats: emptyMats(), runes: 0, skills: {}, equip: [null, null, null, null, null], chars: { adventurer: true }, char: "adventurer", miners: 0, lastTick: 0, dungeonBest: 0, dungeonClears: 0, dungeon2Best: 0, dungeon2Clears: 0,
   xp: 0, mlv: 1, traits: { str: 0, vit: 0, dex: 0, luck: 0 }, quest: 0, bossKills: {}, ended: false,
                        best: 0, nickname: "", friends: [], savedAt: 0, armor: emptyArmor(), coupons: [], questV: QUEST_VER, charLv: {}, shards: {}, souls: 0, ctickets: 0, ctPity: 0, ctPts: 1, cpulls: 0, charV: CHAR_V, astones: 0, armorV: ARMOR_V, tree: {}, pity: { sword: 0, pick: 0 }, w3: { best: {}, chests: {}, mark: {} } });
@@ -12547,6 +12866,8 @@ function normalize(s) {
     sword: Math.min(ITEMS.sword.max, s.sword ?? s.level ?? 0),   // 첫 버전은 검 단계를 level에 저장. 월드 3 완성 전 최대 +125
     pick: s.pick ?? 0,
     mined: s.mined ?? 0,
+    mineBest: s.mineBest ?? 0,
+    dyn: s.dyn ?? 0,
     log: Array.isArray(s.log) ? s.log.slice(0, 6) : [],
     inv: { ...emptyInv(), ...(s.inv || {}) },
     oil: s.oil ?? 0,
@@ -12997,5 +13318,6 @@ function start(saved) {
   if (typeof window.claude?.use === "function") connectCloud();
   else connectFirebase();
 }
+mxSetup();
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 </script>
