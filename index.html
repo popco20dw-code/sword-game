@@ -1064,7 +1064,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v231";
+const GAME_VERSION = "v232";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1092,6 +1092,10 @@ const MATS = [
   { key: "diamond", name: "다이아몬드", color: "#9ff3ff", req: 10, base: 1.5, per: 0.1 },
   { key: "star",    name: "별의 파편",  color: "#ffc6f0", req: 15, base: 0.5, per: 0.05 },
 ];
+// 광산 갱도에서만 캐는 재료 (광부·상인·사냥에서는 안 나옴)
+const MINE_MATS = [
+  { key: "powder", name: "화약석", color: "#ff9a3d" },
+];
 // 사냥터 보스가 떨어뜨리는 재료
 const BOSS_MATS = [
   { key: "crown", name: "슬라임 왕관", color: "#7fd18b" },
@@ -1118,7 +1122,7 @@ const BOSS_MATS = [
   { key: "dream", name: "니르바의 깃털", color: "#b8a8ff" },
   { key: "ink", name: "아르케의 잉크", color: "#f0d890" },
 ];
-const emptyMats = () => ({ ruby: 0, diamond: 0, star: 0, crown: 0, heart: 0, scale: 0, crest: 0, frost: 0, soul: 0, horn: 0, ogre: 0, kingheart: 0, tooth: 0, qcore: 0, tentacle: 0, mcap: 0, gfeather: 0, tgear: 0, mask: 0, gheart: 0, score: 0, mirror: 0, plume: 0, rose: 0, dream: 0, ink: 0 });
+const emptyMats = () => ({ ruby: 0, diamond: 0, star: 0, crown: 0, heart: 0, scale: 0, crest: 0, frost: 0, soul: 0, horn: 0, ogre: 0, kingheart: 0, tooth: 0, qcore: 0, tentacle: 0, mcap: 0, gfeather: 0, tgear: 0, mask: 0, gheart: 0, score: 0, mirror: 0, plume: 0, rose: 0, dream: 0, ink: 0, powder: 0 });
 // +35를 넘으면 단계마다 보석 확률이 두 배씩 더 붙는다
 const matChance = m => state.pick < m.req ? 0 : m.base + m.per * (state.pick - m.req) + m.per * 2 * Math.max(0, state.pick - 35);
 // 광산에서 남는 보석을 별의 파편으로 합성
@@ -1138,7 +1142,7 @@ function synth(i, count) {
   commit();
 }
 
-const matName = key => [...MATS, ...BOSS_MATS].find(m => m.key === key).name;
+const matName = key => [...MATS, ...MINE_MATS, ...BOSS_MATS].find(m => m.key === key).name;
 
 // 구간마다 다른 배율로 늘어나는 강화 비용. steps = [[이 단계부터, 배율], ...]
 // 고단계로 갈수록 배율을 낮춰서, 비용이 사냥·광산 수입보다 너무 빨리 커지지 않게 한다
@@ -1792,7 +1796,7 @@ function render() {
 
   $("gold").textContent = won(state.gold);
   $("gold").title = state.gold.toLocaleString("ko-KR") + " G";
-  const owned = [["룬석", "#b8a8ff", state.runes], ...[...MATS, ...BOSS_MATS].map(mt => [mt.name, mt.color, state.mats[mt.key]])]
+  const owned = [["룬석", "#b8a8ff", state.runes], ...[...MATS, ...MINE_MATS, ...BOSS_MATS].map(mt => [mt.name, mt.color, state.mats[mt.key]])]
     .filter(x => x[2] > 0);
   $("wallet").innerHTML = owned.length
     ? owned.map(([name, c, n]) => `<span><i style="background:${c};color:${c}"></i>${name} <b>${n.toLocaleString("ko-KR")}</b></span>`).join("")
@@ -2823,7 +2827,7 @@ function setupDev() {
   });
 }
 
-const devAllMats = () => [["gold", "골드"], ["runes", "룬석"], ["astones", "강화석"], ...[...MATS, ...BOSS_MATS].map(m => [m.key, m.name])];
+const devAllMats = () => [["gold", "골드"], ["runes", "룬석"], ["astones", "강화석"], ...[...MATS, ...MINE_MATS, ...BOSS_MATS].map(m => [m.key, m.name])];
 const devGet = k => k === "gold" ? state.gold : k === "runes" ? state.runes : k === "astones" ? state.astones : state.mats[k];
 function devSet(k, v) {
   v = Math.max(0, Math.floor(v) || 0);
@@ -12557,6 +12561,7 @@ const MN_LAYERS = [[0, "dirt"], [25, "hard"], [60, "obsid"], [100, "magma"], [15
 const MN_ORES = {   // n: 깊이 d에서 나오는 개수
   gold:    { name: "금 덩어리", col: "#ffd24a", from: 1,  p: 0.18 },
   ruby:    { name: "루비", col: "#ff6b81", from: 4,  p: 0.10, n: d => 3 + Math.floor(d / 15) },
+  powder:  { name: "화약석", col: "#ff9a3d", from: 10, p: 0.07, n: d => 3 + Math.floor(d / 20) },   // 갱도에서만. 폭약 재료
   rune:    { name: "룬석", col: "#b8a8ff", from: 8,  p: 0.05, n: d => 3 + Math.floor(d / 20) },
   diamond: { name: "다이아몬드", col: "#9ff3ff", from: 15, p: 0.06, n: d => 2 + Math.floor(d / 30) },
   star:    { name: "별의 파편", col: "#ffc6f0", from: 40, p: 0.03, n: d => 1 + Math.floor(d / 60) },
@@ -12577,8 +12582,8 @@ const MN_HAZ = {   // p: 확률, from: 나오는 칸. 손전등을 비추거나 
 const MN_STUN = { gas: 15, lava: 30, boulder: 10 }, MN_WET = 45, MN_CAVE_P = 0.06;
 const MN_TOOLS = [   // 제작: 골드는 돌 하나 골드의 배수
   { key: "torch", name: "손전등", gold: 100, mats: [["ruby", 5]], desc: "주변 4칸을 10초 동안 비추고 기억" },
-  { key: "dyn", name: "폭약", gold: 400, mats: [["ruby", 10]], desc: "주변 3×3을 바로 캠", r: 1 },
-  { key: "dyn2", name: "대형 폭약", gold: 2500, mats: [["diamond", 8], ["star", 3]], desc: "주변 5×5를 바로 캠", r: 2 },
+  { key: "dyn", name: "폭약", gold: 1500, mats: [["powder", 6], ["ruby", 20]], desc: "주변 3×3을 바로 캠", r: 1 },
+  { key: "dyn2", name: "대형 폭약", gold: 8000, mats: [["powder", 25], ["diamond", 20], ["star", 8]], desc: "주변 5×5를 바로 캠", r: 2 },
 ];
 let mxG = null, mxCv = null, mxPtr = null, mxLast = 0, mx = null, mxSave = 0;
 const MP = () => state.mine;
@@ -12606,7 +12611,7 @@ function mxGen(x, y) {
     let v = r(7) * tot; for (const t of list) { v -= t[2]; if (v < 0) { c.tr = t[0]; break; } }
   } else {
     const o = r(5); let acc = 0;
-    for (const k of ["star", "diamond", "rune", "ruby", "gold"]) {
+    for (const k of ["star", "diamond", "rune", "powder", "ruby", "gold"]) {
       const O = MN_ORES[k]; if (d < O.from || (k === "rune" && state.pick < RUNE_REQ)) continue;
       acc += O.p; if (o < acc) { c.ore = k; break; }
     }
