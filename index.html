@@ -388,6 +388,11 @@ main { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }   /* 아
 .zone h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 18px; }
 .zone p { margin: 0; font-size: 13px; color: var(--muted); grid-column: 1; }
 .zone .weak { color: var(--bad); }
+.zone.raid { grid-template-columns: minmax(0, 1fr); }
+.zone.raid button { grid-column: auto; grid-row: auto; }
+.zone.raid .arche-acts button { font-size: 13px; padding: 8px 0; }
+.raid-bar { height: 12px; border-radius: 6px; background: rgba(0,0,0,.4); overflow: hidden; margin: 4px 0; }
+.raid-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff7a3a, #ffd24a); }
 .zone button {
   grid-column: 2; grid-row: 1 / span 3; border: 1px solid var(--ember); background: var(--ember); color: #241306;
   border-radius: 10px; padding: 12px 16px; font-family: var(--display); font-size: 17px;
@@ -1064,7 +1069,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v233";
+const GAME_VERSION = "v234";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -5117,8 +5122,8 @@ function renderZones() {
   }
   $("zones").innerHTML = head + (huntView === "zones"
     ? `<div class="hunt-me"><span class="hm-dot" style="background:${CH[state.char].color}"></span><div><b>${CH[state.char].name} Lv ${cl(state.char)}</b><small>검 +${lv} · 공격력 ${myAtk().toLocaleString("ko-KR")} · 체력 ${myHp()}</small></div><button data-goto="grow">바꾸기</button></div>` +
-      seg("world", huntWorld, [["1", "월드 1"], ["2", world2Open() ? "월드 2" : "월드 2 🔒"], ["3", w3Open() ? "월드 3" : "월드 3 🔒"]]) +
-      (huntWorld === "3" ? w3View() : huntWorld === "2" && !world2Open()
+      seg("world", huntWorld, [["1", "월드 1"], ["2", world2Open() ? "월드 2" : "월드 2 🔒"], ["3", w3Open() ? "월드 3" : "월드 3 🔒"], ...(RAID_OPEN() ? [["raid", "레이드"]] : [])]) +
+      (huntWorld === "raid" && RAID_OPEN() ? raidView() : huntWorld === "3" ? w3View() : huntWorld === "2" && !world2Open()
         ? `<div class="zone w2lock"><h3>월드 2: 별이 떨어진 대륙</h3><p>해금 조건: 용의 둥지 <b>킹 드래곤</b> 처치</p><p>사냥터 9곳 · 검 최대 +125</p></div>`
         : huntWorld === "2" ? zones + `` + dungeon2Card()
         : zones + `<h4 class="extra-h">추가 콘텐츠</h4>` + dungeonCard + `<div class="zone"><h3>보스 연습</h3><p>던전 보스와 1:1 연습 (보상 없음)</p><button data-hview="bosses">열기</button></div>`)
@@ -5167,7 +5172,7 @@ function toggleEquip(key) {
 }
 
 function enterZone(key) {
-  const zone = key === DUNGEON.key ? DUNGEON : key === DUNGEON2.key ? DUNGEON2 : key.startsWith("boss2:") ? { ...DUNGEON2, key, practice: +key.slice(6) } : key.startsWith("boss:") ? practiceZone(+key.slice(5)) : key.startsWith("w3:") ? stageZone(key) : zoneByKey(key);
+  const zone = key === "raid" ? raidZone() : key === DUNGEON.key ? DUNGEON : key === DUNGEON2.key ? DUNGEON2 : key.startsWith("boss2:") ? { ...DUNGEON2, key, practice: +key.slice(6) } : key.startsWith("boss:") ? practiceZone(+key.slice(5)) : key.startsWith("w3:") ? stageZone(key) : zoneByKey(key);
   if (!zone) return;
   syncCap = zone.world === 3 ? zone.cap : null;
   swordCap = zone === DUNGEON2 || key.startsWith("boss2:") ? DUNGEON2_SWORD_CAP : null;
@@ -5202,6 +5207,7 @@ function enterZone(key) {
     fx(W / 2, H / 2 - 90, `${zone.name}`, "#cfe8ff", 20);
     fx(W / 2, H / 2 - 60, `동기화: 검 +${syncSword()} · 방어구 최대 +${zone.cap.armor} · 캐릭터 Lv ${zone.cap.char}`, "#9fd0ff", 12);
   }
+  if (zone.raid) raidSetup();
   $("zones").hidden = true;
   $("arena").hidden = false;
   $("result").hidden = true;
@@ -5935,6 +5941,7 @@ function hit(m, mult, from = run.p) {   // from이 null이면 위에서 떨어�
     if (m.hp <= 0) { if (twinDown(m)) return; m.dead = true; kill(m); }
     return;
   }
+  if (m.raidPart) mult *= raidHitMul(m);
   if (m.kind === "obsidian" && !(m.open > 0)) { mult *= 0.3; if (Math.random() < 0.15) fx(m.x, m.y - m.r - 6, "단단함", "#8a8a9a", 11); }
   const critLv = passiveLv("crit"), tr = run.tree;
   const crit = Math.random() * 100 < (critLv ? SK.crit.chance(critLv) : 0) + tr.crit;
@@ -6112,6 +6119,7 @@ function update(dt) {
   // 몹 등장
   const bossAlive = r.mobs.some(m => m.boss);
   if (r.dungeon) dungeonStep(dt, bossAlive);
+  else if (r.raid) raidStep(dt);
   else if (r.stage) { if (!r.stage.done) stageStep(dt); }
   else {
   const cap = bossAlive ? BOSS_MAX_MOBS : MAX_MOBS;
@@ -6392,6 +6400,7 @@ function hurtPlayer(dmg, el = null) {
   if (curMob?.nightmare && p.sleepT > 0) dmg *= 2;   // 악몽: 잠든 상대에게 2배
   dmg = Math.max(1, Math.round(dmg * resistMul(el) * (p.dash ? 1 - (p.dash.red || 0) : 1) * (run.dragon ? 0.65 : 1) * guardMul));
   p.hp -= dmg;
+  if (run.raid) run.raid.noHitT = 0;
   if (p.sleepT > 0 && !(p.sleepGrace > 0)) { p.sleepT = 0; fx(p.x, p.y - 36, "깼다!", "#efe6d8", 13); }
   if (curMob?.sleepy) addDrowsy(curMob.sleepy);
   armorRetaliate(curMob);
@@ -11669,6 +11678,7 @@ function draw() {
   }
 
   drawW2Under(r, t);
+  if (r.raid) drawRaidUnder(r, t);
   drawW3(r, t);
   // 몹 (공중에 뜬 보스는 맨 위에 그림)
   for (const m of [...r.mobs].sort((a, b) => (a.lift || 0) - (b.lift || 0))) {
@@ -11678,7 +11688,7 @@ function draw() {
       ctx.font = "13px 'Gowun Dodum', sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(m.name, m.x, m.y - m.r * (m.kind === "arche" ? 2.35 : 1) - 14);   // 아르케는 후광·날개 위로
-    } else if (m.hp < m.max) {
+    } else if (m.hp < m.max && !m.raidPart) {
       ctx.fillStyle = "rgba(0,0,0,.5)";
       ctx.fillRect(m.x - m.r, m.y - m.r - 9, m.r * 2, 3);
       ctx.fillStyle = "#ff5f56";
@@ -11686,6 +11696,7 @@ function draw() {
     }
   }
 
+  if (r.raid) drawRaidOver(r, t);
   // 드래곤 브레스, 꼬리 범위, 보스 앞 부채꼴 공격
   for (const m of r.mobs) {
     const b = BREATH_MODES[m.mode];
@@ -12070,7 +12081,7 @@ function draw() {
   ctx.fillText(r.stage?.rule?.key === "hidehp" ? "???" : `${Math.ceil(Math.max(0, p.hp)).toLocaleString("ko-KR")}/${p.max.toLocaleString("ko-KR")}`, 167, 19);
   ctx.textAlign = "right";
   const boss = r.mobs.find(m => m.boss);
-  const hudRight = r.chal ? chalStatus() : r.stage ? stageHud(r) : r.dungeon
+  const hudRight = r.chal ? chalStatus() : r.raid ? `${RAID_PHASES[r.raid.phase].name} · ${Math.max(0, Math.ceil(RAID_DUR - r.raid.t))}초` : r.stage ? stageHud(r) : r.dungeon
     ? r.dungeon.only ? "보스 연습"
       : boss ? `던전 ${r.dungeon.stage}/${r.zone.bosses.length}` : r.dungeon.cleared ? "클리어!" : "다음 보스 준비…"
     : boss ? "보스 등장!" : `보스까지 ${bossEvery() - r.kills}마리`;
@@ -12122,6 +12133,7 @@ function frame(t) {
 function endRun(dead) {
   if (!run || run.over) return;
   run.over = true;
+  if (run.raid) raidFinish(dead);
   syncCap = null; swordCap = null;
   if (run.chal && chalReal) {   // 도전 끝: 진짜 저장으로 되돌리고 기록
     state = chalReal; chalReal = null;
@@ -12154,6 +12166,7 @@ function endRun(dead) {
       : `${run.zone.name}${S.fail ? `<br>${S.fail}` : ""}`;
   }
   $("to-zones").textContent = run.chal ? "도전 목록" : "사냥터 목록";
+  if (run.raid) raidResult();
   if (run.chal) {
     const c = run.chal;
     $("result-title").textContent = c.won ? "🏆 도전 달성!" : "도전 실패";
@@ -12248,6 +12261,8 @@ $("zones").addEventListener("click", e => {
   if (w3m) { w3MarkOpen = !w3MarkOpen; renderZones(); return; }
   if (mk) { buyMark(mk.dataset.mark); renderZones(); return; }
   if (mkr) { resetMark(); renderZones(); return; }
+  const rdb = e.target.closest("[data-raid]");
+  if (rdb) { raidClick(rdb.dataset.raid); return; }
   const w3s = e.target.closest("[data-w3sel]");
   if (w3s) { w3Sel = +w3s.dataset.w3sel; renderZones(); return; }
   const tz = e.target.closest("[data-tz]"), tbuy = e.target.closest("[data-tbuy]"), trs = e.target.closest("[data-treset]");
@@ -12276,7 +12291,7 @@ $("zones").addEventListener("click", e => {
   else if (equip) toggleEquip(equip.dataset.equip);
 });
 $("hunt-exit").addEventListener("click", () => endRun(false));
-$("retry").addEventListener("click", () => run?.chal ? startChallenge(run.chal.def.id) : enterZone(run.zone.key));
+$("retry").addEventListener("click", () => run?.chal ? startChallenge(run.chal.def.id) : run?.raid ? raidEnter() : enterZone(run.zone.key));
 $("to-zones").addEventListener("click", () => {
   const wasChal = !!run?.chal;
   run = null;
@@ -12296,6 +12311,475 @@ let saveTimer = null;
 let saving = false;
 let dirty = false;
 
+
+
+// ══════════ 레이드: 고대 용왕 (v234 · 테스트 서버 전용) ══════════
+// 모두가 한 보스의 체력을 같이 깎는 주간 레이드. 지금은 테스트 서버에서 혼자 깎는 체력으로 먼저 시험한다 (공동 체력은 서버 연결 후)
+// 도전 한 번 60초. 넣은 피해가 이번 주 전체 체력에서 빠지고, 전체 체력이 75·50·25% 아래로 내려갈 때마다 용왕이 새 패턴을 얻는다
+const RAID_OPEN = () => TEST;
+const RAID_DUR = 60, RAID_TICKETS = 3, RAID_HP_MUL = 2000;   // 주간 체력 = 공격력 × 2000 (스킬 없이 서 있기만 해도 약 13번)
+const RAID_TOP = 212;                                       // 이 위는 용왕의 몸: 플레이어가 못 올라감
+const RAID_HEAD = { x: W / 2, y: 100, low: 152, r: 46 }, RAID_CLAWS = [[100, 226], [W - 100, 226]], RAID_CLAW_R = 30;
+const RAID_PHASES = [
+  { name: "깨어남", at: 1 }, { name: "날개 폭풍", at: 0.75, call: "날개 폭풍! 비늘 뒤에 서기" },
+  { name: "세 속성 각성", at: 0.5, call: "속성 각성! 가슴 색 구역으로" }, { name: "용왕의 분노", at: 0.25, call: "용왕의 분노! 운석 주의" },
+];
+const RAID_EL = ["fire", "ice", "bolt"], RAID_EL_COL = { fire: "#ff7a3a", ice: "#8fe0ff", bolt: "#ffe066" };
+const RAID_REWARD = { star: 10, runes: 10, perPhase: 2, kill: { ctickets: 5, star: 200, runes: 200 } };
+const RAID_HEAD_MUL = 2, RAID_NOHIT_MAX = 0.5, RAID_NOHIT_T = 12;   // 머리 ×2, 맞지 않고 12초 버티면 ×1.5까지
+const RAID_STAGGER = 30;                                             // 앞발: 공격력 × 30만큼 맞으면 4초 동안 내려앉음 (그동안 머리가 내려옴)
+
+// 한국 시간 기준 날짜·주(월요일 시작)
+const kstDate = (ms = Date.now()) => new Date(ms + 9 * 3600e3);
+const raidDay = () => kstDate().toISOString().slice(0, 10);
+const raidWeek = () => { const d = kstDate(); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); };
+function raidState() {
+  const wk = raidWeek(), day = raidDay();
+  let R = state.raid;
+  if (!R || R.wk !== wk) { const max = Math.max(1, Math.round(myAtk() * RAID_HP_MUL)); R = state.raid = { wk, max, hp: max, dmg: 0, runs: 0, best: 0, killed: false, day, used: 0 }; }
+  if (R.day !== day) { R.day = day; R.used = 0; }
+  return R;
+}
+const raidPhaseOf = g => g > 0.75 ? 0 : g > 0.5 ? 1 : g > 0.25 ? 2 : 3;
+
+function raidView() {
+  const R = raidState(), g = R.hp / R.max, ph = raidPhaseOf(g), left = RAID_TICKETS - R.used;
+  const bar = `<div class="raid-bar"><i style="width:${(g * 100).toFixed(1)}%"></i></div>`;
+  return `<div class="zone raid" style="--zc:#d8a040">
+      <h3>레이드 · 고대 용왕</h3>
+      <p>테스트 서버 전용 · 혼자 깎는 체력</p>
+      ${bar}
+      <p>${R.killed ? "처치 완료 · 다음 주 월요일 새 보스" : `전체 체력 ${(g * 100).toFixed(1)}% · ${RAID_PHASES[ph].name}`}</p>
+      <p>내 누적 피해 ${compact(R.dmg)} · 최고 ${compact(R.best)} · 도전 ${R.runs}회</p>
+      <p>도전 60초 · 도전권 ${left}/${RAID_TICKETS} (자정 충전)</p>
+      <p>머리 피해 ×2 · 무피격 피해 최대 ×1.5 · 앞발을 꺾으면 머리가 내려옴</p>
+      <p>보상: 도전마다 별의 파편·룬석 ${RAID_REWARD.star} + 단계×${RAID_REWARD.perPhase}</p>
+      <p>처치: 뽑기권 ${RAID_REWARD.kill.ctickets} · 별의 파편 ${RAID_REWARD.kill.star} · 룬석 ${RAID_REWARD.kill.runes}</p>
+      <button data-raid="go" ${left <= 0 || R.killed ? "disabled" : ""}>도전</button>
+      <div class="arche-acts"><span>테스트: 단계 고르기 · 도전권</span>${[0, 1, 2, 3].map(n => `<button data-raid="ph${n}">${n + 1}단계</button>`).join("")}<button data-raid="tix">도전권 +3</button><button data-raid="reset">초기화</button></div>
+    </div>`;
+}
+function raidClick(k) {
+  const R = raidState();
+  if (k === "go") return raidEnter();
+  if (k === "tix") R.used = Math.max(0, R.used - 3);
+  else if (k === "reset") state.raid = null;
+  else if (k.startsWith("ph")) { const n = +k.slice(2); R.killed = false; R.hp = Math.round(R.max * [1, 0.74, 0.49, 0.24][n]); }
+  commit(); renderZones();
+}
+function raidEnter() {
+  const R = raidState();
+  if (R.killed || R.used >= RAID_TICKETS) return;
+  R.used++; commit();
+  enterZone("raid");
+}
+const raidZone = () => ({ key: "raid", raid: true, name: "고대 용왕", rec: 0, bg: "#261d12", drops: {}, rune: 0, floorKey: "lair",
+  mob: { kind: "rdClaw", name: "", dmg: 0 }, boss: { name: "고대 용왕" } });
+
+function raidSetup() {
+  const r = run, R0 = raidState();
+  const part = (kind, x, y, rr, name, side) => { const m = { kind, name, color: "#c89a4a", x, y, hp: 1e18, max: 1e18, dmg: 0, speed: 0, baseSpeed: 0, r: rr, gold: 0, face: Math.PI / 2,
+    hitCd: 0, flash: 0, phase: 0, contact: false, raidPart: true, side, taken: 0, down: 0 }; r.mobs.push(m); return m; };
+  const head = part("rdHead", RAID_HEAD.x, RAID_HEAD.y, RAID_HEAD.r, "고대 용왕", 0);
+  const claws = RAID_CLAWS.map(([x, y], i) => part("rdClaw", x, y, RAID_CLAW_R, "", i ? 1 : -1));
+  r.raid = { t: 0, head, claws, start: R0.hp, max: R0.max, dmg: 0, phase: raidPhaseOf(R0.hp / R0.max), cd: 2.2, busy: null, last: "",
+             haz: [], scales: [], waves: [], meteors: [], wind: null, windT: 6, cols: null, colT: 0, metT: 2, ancient: null, ancT: 8, ancAt: -99,
+             el: "fire", elN: 0, noHitT: 0, slamSide: 1, hurtCd: {} };
+  r.p.y = 420;
+  fx(W / 2, H / 2 - 70, "고대 용왕", "#ffd24a", 22); fx(W / 2, H / 2 - 44, RAID_PHASES[r.raid.phase].name, "#f0c35a", 14);
+  sfx("bossIn"); r.quake = 0.4;
+}
+// 이번 판에 넣은 피해 → 지금 전체 체력 비율
+const raidG = R => Math.max(0, (R.start - R.dmg) / R.max);
+const raidMul = R => [1, 1.1, 1.2, 1.3][R.phase];
+function raidHurt(f, el, key, cd = 0.5) {   // 최대 체력의 f만큼 (key마다 cd초에 한 번)
+  const R = run.raid;
+  if (key) { if ((R.hurtCd[key] || 0) > R.t) return false; R.hurtCd[key] = R.t + cd; }
+  return hurtPlayer(Math.round(run.p.max * f * raidMul(R)), el);
+}
+// 숨는 곳: 머리에서 본 비늘 그림자(브레스) / 비늘 바로 아래(바람)
+function raidShelterFrom(o, p) {
+  for (const s of run.raid.scales) {
+    if (s.land > 0) continue;
+    const ds = Math.hypot(s.x - o.x, s.y - o.y), dp = Math.hypot(p.x - o.x, p.y - o.y);
+    if (dp <= ds) continue;
+    let df = Math.atan2(p.y - o.y, p.x - o.x) - Math.atan2(s.y - o.y, s.x - o.x); df = Math.atan2(Math.sin(df), Math.cos(df));
+    if (Math.abs(df) < Math.asin(Math.min(1, (s.r + 3) / ds))) return true;
+  }
+  return false;
+}
+const raidShelterWind = p => run.raid.scales.some(s => !(s.land > 0) && p.y > s.y && p.y - s.y < 130 && Math.abs(p.x - s.x) < s.r + 3);
+const raidMouth = () => ({ x: run.raid.head.x, y: run.raid.head.y + 30 });
+function raidDropScale(x, y, land = 1.1) { run.raid.scales.push({ x: clamp(x, 40, W - 40), y: clamp(y, RAID_TOP + 60, H - 40), r: 24, land, max: land, life: 9 }); }
+
+function raidStep(dt) {
+  const r = run, R = r.raid, p = r.p;
+  if (!R || R.done) return;
+  R.t += dt; R.noHitT += dt;
+  // 피해 정산: 부위는 죽지 않고, 깎인 만큼 이번 판 피해로 모은다
+  for (const m of [R.head, ...R.claws]) {
+    const dd = m.max - m.hp;
+    if (dd > 0) { R.dmg += dd; m.hp = m.max; if (m.kind === "rdClaw" && !(m.down > 0)) m.taken += dd; }
+  }
+  for (const c of R.claws) {
+    if (c.down > 0) c.down -= dt;
+    else if (c.taken >= r.atk * RAID_STAGGER) { c.taken = 0; c.down = 4; ring(c.x, c.y, 60, "#ffd24a"); fx(c.x, c.y - 44, "앞발 꺾임!", "#ffd24a", 15); sfx("rock"); r.quake = 0.25; }
+    const [bx, by] = RAID_CLAWS[c.side > 0 ? 1 : 0], lift = c.lift || 0;
+    c.x = bx; c.y = by + (c.down > 0 ? 18 : 0) - lift;
+  }
+  const low = R.claws.some(c => c.down > 0);
+  R.head.y += ((low ? RAID_HEAD.low : RAID_HEAD.y) - R.head.y) * Math.min(1, dt * 5); R.head.x = RAID_HEAD.x;
+  // 플레이어는 용왕 몸 아래에서만
+  if (p.y < RAID_TOP) p.y = RAID_TOP;
+  for (const s of R.scales) if (!(s.land > 0)) { const d = Math.hypot(p.x - s.x, p.y - s.y); if (d < s.r + P_R) { const k = (s.r + P_R) / (d || 1); p.x = s.x + (p.x - s.x) * k; p.y = s.y + (p.y - s.y) * k; } }
+  // 단계: 전체 체력이 줄면 이 판 안에서도 바로 바뀜
+  const ph = raidPhaseOf(raidG(R));
+  if (ph > R.phase) { R.phase = ph; const P = RAID_PHASES[ph]; fx(W / 2, H / 2 - 70, P.call, "#ffd24a", 17, 20, 2.2); sfx("bossIn"); r.quake = 0.4; if (ph === 1) R.windT = 1.5; if (ph === 3) { R.ancT = 6; R.metT = 1; } }
+  if (raidG(R) <= 0) { R.killed = true; return raidEnd("kill"); }
+  if (R.t >= RAID_DUR) return raidEnd("time");
+  const speed = R.t < 20 ? 1 : R.t < 40 ? 1.25 : 1.55;   // 시간이 갈수록 패턴 간격이 짧아짐
+
+  // 비늘(엄폐물)
+  for (const s of R.scales) {
+    if (s.land > 0) {
+      s.land -= dt;
+      if (s.land <= 0) { ring(s.x, s.y, 40, "#d8b070"); sparksAt(s.x, s.y, "#d8b070", 10, 150); sfx("rock"); if (Math.hypot(p.x - s.x, p.y - s.y) < 40 + P_R) raidHurt(0.2, null); }
+    } else s.life -= dt;
+  }
+  R.scales = R.scales.filter(s => s.life > 0);
+  // 바닥 장판
+  for (const h of R.haz) {
+    h.t -= dt;
+    if (Math.hypot(p.x - h.x, p.y - h.y) < h.r + P_R * 0.5) {
+      if (h.el === "fire") raidHurt(0.04, "fire", "hz", 0.5);
+      else if (h.el === "ice") { p.slowT = Math.max(p.slowT || 0, 0.3); p.slowAmt = 0.4; }
+      else raidHurt(0.05, "bolt", "hzb", 0.7);
+    }
+  }
+  R.haz = R.haz.filter(h => h.t > 0);
+  // 앞발 충격파 (아래쪽 부채꼴)
+  for (const w of R.waves) {
+    w.R += 330 * dt;
+    const d = Math.hypot(p.x - w.x, p.y - w.y), a = Math.atan2(p.y - w.y, p.x - w.x) - Math.PI / 2;
+    if (!w.hit && Math.abs(d - w.R) < 14 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.75) { w.hit = true; raidHurt(0.18, null); }
+  }
+  R.waves = R.waves.filter(w => w.R < 460);
+  // 운석 (4단계)
+  for (const m of R.meteors) {
+    m.t -= dt;
+    if (m.t <= 0) { ring(m.x, m.y, m.r, "#ff7a3a"); sparksAt(m.x, m.y, "#ff9a3d", 14, 180); sfx("boom"); r.quake = 0.15; if (Math.hypot(p.x - m.x, p.y - m.y) < m.r + P_R * 0.5) raidHurt(0.2, "fire"); R.haz.push({ x: m.x, y: m.y, r: 26, el: "fire", t: 3, max: 3 }); }
+  }
+  R.meteors = R.meteors.filter(m => m.t > 0);
+  if (R.phase >= 3) { R.metT -= dt * speed; if (R.metT <= 0) { R.metT = 1.4; const at = Math.random() < 0.5; R.meteors.push({ x: at ? p.x : 40 + Math.random() * (W - 80), y: at ? p.y : RAID_TOP + 30 + Math.random() * (H - RAID_TOP - 60), r: 42, t: 1.0, max: 1.0 }); } }
+
+  // 2단계: 날개 폭풍 — 바람이 아래로 밀어냄. 비늘 바로 아래에 서면 버팀
+  if (R.phase >= 1) {
+    if (R.wind) {
+      const w = R.wind; w.t -= dt;
+      if (w.t <= 0 && w.stage === "tele") { w.stage = "blow"; w.t = 3; sfx("breath"); }
+      else if (w.t <= 0) R.wind = null;
+      if (w.stage === "blow" && !raidShelterWind(p) && !p.dash) {
+        p.y = Math.min(H - P_R, p.y + 230 * dt);
+        if (p.y > H - 40) raidHurt(0.05, null, "wind", 0.5);
+      }
+    } else if (!R.ancient) {
+      R.windT -= dt;
+      if (R.windT <= 0) { R.windT = 14; R.wind = { stage: "tele", t: 1.5 }; for (let k = 0; k < 3; k++) raidDropScale(70 + k * 160 + (Math.random() - 0.5) * 60, 300 + Math.random() * 130, 0.9); fx(W / 2, H / 2 - 70, "날개 폭풍! 비늘 뒤에 서기", "#cfe8ff", 16); }
+    }
+  }
+  // 3단계: 세 속성 구역 — 가슴 빛과 같은 색 칸만 안전, 10초마다 바뀜
+  if (R.phase >= 2) {
+    if (!R.cols) { R.cols = [...RAID_EL].sort(() => Math.random() - 0.5); R.colT = 10; R.el = R.cols[Math.floor(Math.random() * 3)]; }
+    R.colT -= dt;
+    if (R.colT <= 1.5 && !R.nextCols) { R.nextCols = [...RAID_EL].sort(() => Math.random() - 0.5); R.nextEl = RAID_EL[Math.floor(Math.random() * 3)]; }
+    if (R.colT <= 0) { R.cols = R.nextCols; R.el = R.nextEl; R.nextCols = null; R.colT = 10; sfx("thunder"); }
+    const col = clamp(Math.floor(p.x / (W / 3)), 0, 2), el = R.cols[col];
+    if (el !== R.el && !R.ancient) { raidHurt(0.05, el, "col", 0.5); if (el === "ice") { p.slowT = Math.max(p.slowT || 0, 0.3); p.slowAmt = 0.35; } }
+  }
+  // 4단계(20초마다)·도전 45초(한 번): 고대의 숨결 — 화면 전체 브레스. 비늘 그림자 뒤만 안전
+  const ancientDue = (R.phase >= 3 && (R.ancT -= dt) <= 0) || (R.t >= 45 && R.t - R.ancAt > 15 && !R.anc45);
+  if (!R.ancient && ancientDue && !R.busy) {
+    if (R.t >= 45) R.anc45 = true;
+    R.ancT = 20; R.ancAt = R.t; R.wind = null;
+    R.ancient = { stage: "tele", t: 2.6 };
+    [70, 175, 285, 390].forEach(x => raidDropScale(x + (Math.random() - 0.5) * 30, 330 + Math.random() * 110, 0.8));
+    fx(W / 2, H / 2 - 70, "고대의 숨결! 비늘 뒤에 숨기", "#ffd24a", 17, 20, 2.2); sfx("bossIn");
+  }
+  if (R.ancient) {
+    const A = R.ancient; A.t -= dt;
+    if (A.stage === "tele" && A.t <= 0) { A.stage = "fire"; A.t = 0.9; sfx("breath"); r.quake = 0.6; }
+    else if (A.stage === "fire") {
+      if (!A.hit && !raidShelterFrom(raidMouth(), p)) { A.hit = true; raidHurt(0.55, "fire"); }
+      if (A.t <= 0) { R.ancient = null; R.cd = 1.2; }
+    }
+    return;   // 숨결 동안 다른 패턴은 멈춤
+  }
+
+  // 기본 패턴
+  if (R.busy) return raidPattern(dt, speed);
+  R.cd -= dt * speed;
+  if (R.cd <= 0) {
+    const pool = ["breath", "scales", "stomp", "tail"].filter(k => k !== R.last);
+    const k = R.last = pool[Math.floor(Math.random() * pool.length)];
+    const m = raidMouth();
+    if (k === "breath") {
+      if (R.phase < 2) R.el = RAID_EL[R.elN++ % 3];
+      const aim = Math.atan2(p.y - m.y, p.x - m.x), dir = Math.random() < 0.5 ? 1 : -1;
+      R.busy = { k, t: 0.9, stage: "tele", a0: aim - 0.6 * dir, a1: aim + 0.6 * dir, el: R.el, dropT: 0 };
+    } else if (k === "scales") {
+      R.busy = { k, t: 1.4 };
+      const n = 4 + R.phase;
+      raidDropScale(p.x, p.y);
+      for (let i = 1; i < n; i++) raidDropScale(40 + Math.random() * (W - 80), RAID_TOP + 60 + Math.random() * (H - RAID_TOP - 100));
+    } else if (k === "stomp") {
+      R.busy = { k, n: 3, t: 0.65, stage: "lift" }; R.slamSide = -R.slamSide;
+    } else {
+      const by = clamp(p.y, RAID_TOP + 60, H - 50), dir = Math.random() < 0.5 ? 1 : -1;
+      R.busy = { k, t: 1.0, stage: "tele", y: by, dir, x: dir > 0 ? -60 : W + 60 };
+    }
+  }
+}
+function raidPattern(dt, speed) {
+  const R = run.raid, B = R.busy, p = run.p, m = raidMouth();
+  B.t -= dt;
+  const end = () => { R.busy = null; R.cd = 1.4; };
+  if (B.k === "breath") {
+    if (B.stage === "tele") { if (B.t <= 0) { B.stage = "fire"; B.t = 1.4; B.T = 1.4; sfx("breath"); } return; }
+    const k = 1 - B.t / B.T; B.a = B.a0 + (B.a1 - B.a0) * k;
+    let df = Math.atan2(p.y - m.y, p.x - m.x) - B.a; df = Math.atan2(Math.sin(df), Math.cos(df));
+    if (Math.abs(df) < 0.13 && !raidShelterFrom(m, p)) raidHurt(0.22, B.el, "br", 0.5);
+    B.dropT -= dt;
+    if (B.dropT <= 0) { B.dropT = 0.12; const d = 170 + Math.random() * 330; const x = m.x + Math.cos(B.a) * d, y = m.y + Math.sin(B.a) * d; if (y > RAID_TOP && x > 0 && x < W && y < H) R.haz.push({ x, y, r: 24, el: B.el, t: 5, max: 5 }); }
+    if (B.t <= 0) end();
+  } else if (B.k === "scales") { if (B.t <= 0) end(); }
+  else if (B.k === "stomp") {
+    const c = R.claws[R.slamSide > 0 ? 1 : 0];
+    if (B.stage === "lift") { c.lift = 40 * (1 - Math.max(0, B.t) / 0.65); if (B.t <= 0) { B.stage = "slam"; B.t = 0.25; c.lift = 0; R.waves.push({ x: c.x, y: c.y + 10, R: 30 }); ring(c.x, c.y + 10, 50, "#d8b070"); sfx("rock"); run.quake = 0.25; } }
+    else if (B.t <= 0) { if (--B.n <= 0) return end(); R.slamSide = -R.slamSide; B.stage = "lift"; B.t = 0.65 / Math.min(speed, 1.3); }
+  } else if (B.k === "tail") {
+    if (B.stage === "tele") { if (B.t <= 0) { B.stage = "sweep"; B.t = 0.55; sfx("dash"); } return; }
+    B.x += B.dir * (W + 120) / 0.55 * dt;
+    if (Math.abs(p.y - B.y) < 40 && Math.abs(p.x - B.x) < 40 && !p.dash) raidHurt(0.22, null, "tail", 1);
+    if (B.t <= 0) end();
+  }
+}
+function raidEnd(why) {
+  const R = run.raid;
+  if (!R || R.done) return;
+  R.why = why;
+  endRun(why === "kill" ? "raid" : false);
+}
+// endRun에서 부름: 이번 판 피해를 이번 주 체력에 반영하고 보상
+function raidFinish(dead) {
+  const R = run.raid, S = raidState();
+  if (!R || R.done) return;
+  R.done = true;
+  for (const m of [R.head, ...R.claws]) { const dd = m.max - m.hp; if (dd > 0) R.dmg += dd; m.hp = m.max; }
+  const dmg = Math.round(R.dmg);
+  S.dmg += dmg; S.runs++; S.best = Math.max(S.best, dmg);
+  S.hp = Math.max(0, S.hp - dmg);
+  const got = [], add = RAID_REWARD.perPhase * R.phase;
+  state.mats.star += RAID_REWARD.star + add; state.runes += RAID_REWARD.runes + add;
+  got.push(`별의 파편 ${RAID_REWARD.star + add}`, `룬석 ${RAID_REWARD.runes + add}`);
+  if (S.hp <= 0 && !S.killed) {
+    S.killed = true; const K = RAID_REWARD.kill;
+    state.ctickets += K.ctickets; state.mats.star += K.star; state.runes += K.runes;
+    got.push(`처치 보상: 뽑기권 ${K.ctickets} · 별의 파편 ${K.star} · 룬석 ${K.runes}`);
+    sfx("fanfare");
+  }
+  R.result = { dmg, pct: dmg / S.max * 100, got, g: S.hp / S.max, killed: S.killed, dead: dead === true };
+  state.log.unshift({ text: `레이드 고대 용왕`, delta: `피해 ${(dmg / S.max * 100).toFixed(2)}%` });
+  commit();
+}
+function raidResult() {
+  const X = run.raid?.result;
+  if (!X) return;
+  $("result-title").textContent = X.killed && run.raid.why === "kill" ? "고대 용왕 처치!" : X.dead ? "쓰러졌습니다" : run.raid.why === "time" ? "도전 종료" : "레이드 이탈";
+  $("result-loot").innerHTML = `넣은 피해 ${compact(X.dmg)} (전체의 ${X.pct.toFixed(2)}%)<br>전체 체력 ${(X.g * 100).toFixed(1)}% 남음<br>${X.got.join(" · ")}`;
+  $("to-zones").textContent = "사냥터 목록";
+}
+W2AI.rdHead = W2AI.rdClaw = () => {};
+
+// ── 그리기 ──
+function drawRaidUnder(r, t) {
+  const R = r.raid;
+  if (!R) return;
+  // 3단계 세 속성 구역
+  if (R.cols) R.cols.forEach((el, i) => {
+    const safe = el === R.el, nx = R.nextCols && R.colT < 1.5 && Math.floor(t * 8) % 2;
+    ctx.fillStyle = safe ? "rgba(255,255,255,.05)" : hexA(RAID_EL_COL[el], 0.16);
+    ctx.fillRect(i * W / 3, RAID_TOP - 20, W / 3, H);
+    if (nx) { ctx.strokeStyle = hexA(RAID_EL_COL[R.nextCols[i]], 0.9); ctx.lineWidth = 3; ctx.strokeRect(i * W / 3 + 3, RAID_TOP - 17, W / 3 - 6, H - RAID_TOP + 14); if (R.nextCols[i] === R.nextEl) { ctx.fillStyle = "rgba(255,255,255,.15)"; ctx.fillRect(i * W / 3, RAID_TOP - 20, W / 3, H); } }
+    else if (safe) { ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.strokeRect(i * W / 3 + 3, RAID_TOP - 17, W / 3 - 6, H - RAID_TOP + 14); ctx.setLineDash([]); }
+  });
+  // 장판
+  for (const h of R.haz) {
+    const k = Math.min(1, h.t / 0.6), col = RAID_EL_COL[h.el];
+    const g = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, h.r);
+    g.addColorStop(0, hexA(col, 0.6 * k)); g.addColorStop(1, hexA(col, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
+    if (h.el === "bolt" && Math.random() < 0.3) { ctx.strokeStyle = "rgba(255,240,150,.8)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(h.x - 10, h.y); ctx.lineTo(h.x, h.y - 6); ctx.lineTo(h.x + 10, h.y + 2); ctx.stroke(); }
+  }
+  // 예고: 비늘 낙하·운석·꼬리
+  for (const s of R.scales) if (s.land > 0) {
+    const k = 1 - s.land / s.max;
+    ctx.fillStyle = `rgba(255,95,86,${0.12 + 0.25 * k})`; ctx.beginPath(); ctx.arc(s.x, s.y, 40, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,95,86,.85)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x, s.y, 40 * k, 0, Math.PI * 2); ctx.stroke();
+  }
+  for (const m of R.meteors) {
+    const k = 1 - m.t / m.max;
+    ctx.fillStyle = `rgba(255,122,58,${0.12 + 0.3 * k})`; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,160,80,.9)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.x, m.y, m.r * k, 0, Math.PI * 2); ctx.stroke();
+  }
+  const B = R.busy;
+  if (B?.k === "tail" && B.stage === "tele") { ctx.fillStyle = `rgba(255,95,86,${0.12 + 0.2 * (1 - B.t)})`; ctx.fillRect(0, B.y - 40, W, 80); }
+  if (B?.k === "stomp" && B.stage === "lift") {
+    const c = R.claws[R.slamSide > 0 ? 1 : 0];
+    ctx.fillStyle = "rgba(255,95,86,.14)"; ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.arc(c.x, c.y, 300, Math.PI / 2 - 0.75, Math.PI / 2 + 0.75); ctx.closePath(); ctx.fill();
+  }
+  // 충격파
+  for (const w of R.waves) {
+    ctx.strokeStyle = `rgba(216,176,112,${Math.max(0, 1 - w.R / 460)})`; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(w.x, w.y, w.R, Math.PI / 2 - 0.75, Math.PI / 2 + 0.75); ctx.stroke();
+  }
+  // 용왕의 몸: 화면 위쪽을 덮는 거대한 몸통과 날개
+  const sway = Math.sin(t * 1.3) * 4, flap = R.wind?.stage === "blow" ? Math.sin(t * 14) * 18 : Math.sin(t * 1.6) * 6;
+  ctx.save();
+  for (const s of [-1, 1]) {   // 날개
+    ctx.fillStyle = "#2a1a10";
+    ctx.beginPath(); ctx.moveTo(W / 2 + s * 60, 40);
+    ctx.quadraticCurveTo(W / 2 + s * 200, -40 - flap, W / 2 + s * 250, 10 + flap);
+    for (let k = 0; k < 4; k++) ctx.quadraticCurveTo(W / 2 + s * (230 - k * 45), 90 + flap * 0.5, W / 2 + s * (205 - k * 45), 70 + k * 12 + flap * 0.4);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(200,150,80,.35)"; ctx.lineWidth = 2; ctx.stroke();
+  }
+  const body = ctx.createLinearGradient(0, 0, 0, RAID_TOP);
+  body.addColorStop(0, "#3a2614"); body.addColorStop(1, "#1e140b");
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 150 + sway); ctx.quadraticCurveTo(W / 2, RAID_TOP + 10, 0, 150 - sway); ctx.closePath(); ctx.fill();
+  // 비늘 무늬
+  ctx.strokeStyle = "rgba(216,160,64,.22)"; ctx.lineWidth = 1.5;
+  for (let y = 18; y < 170; y += 22) for (let x = (y / 22 % 2) * 20; x < W; x += 40) { ctx.beginPath(); ctx.arc(x, y + sway * (x / W - 0.5), 14, 0.2, Math.PI - 0.2); ctx.stroke(); }
+  // 가슴의 속성 빛
+  const col = RAID_EL_COL[R.el], pulse = 0.6 + 0.4 * Math.sin(t * 4);
+  ctx.shadowColor = col; ctx.shadowBlur = 30 * pulse;
+  ctx.fillStyle = hexA(col, 0.75 * pulse); ctx.beginPath(); ctx.ellipse(W / 2, 170, 34, 16, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = "rgba(255,210,120,.25)"; ctx.setLineDash([4, 8]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, RAID_TOP - P_R); ctx.lineTo(W, RAID_TOP - P_R); ctx.stroke(); ctx.setLineDash([]);
+}
+function drawRaidOver(r, t) {
+  const R = r.raid;
+  if (!R) return;
+  // 비늘 엄폐물
+  for (const s of R.scales) {
+    if (s.land > 0) { const k = s.land / s.max; ctx.save(); ctx.globalAlpha = 0.9; ctx.translate(s.x, s.y - 260 * k); scaleShape(s.r, t); ctx.restore(); continue; }
+    ctx.save(); ctx.globalAlpha = Math.min(1, s.life / 1.2); ctx.translate(s.x, s.y); scaleShape(s.r, t); ctx.restore();
+  }
+  // 바람
+  if (R.wind) {
+    const blow = R.wind.stage === "blow";
+    ctx.strokeStyle = blow ? "rgba(220,240,255,.55)" : `rgba(220,240,255,${0.2 + 0.2 * Math.sin(t * 10)})`; ctx.lineWidth = 2;
+    for (let i = 0; i < (blow ? 26 : 10); i++) { const x = (i * 53 + t * 37) % W, y = (i * 97 + t * (blow ? 620 : 120)) % (H - RAID_TOP) + RAID_TOP; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + (blow ? 34 : 14)); ctx.stroke(); }
+    for (const s of R.scales) if (!(s.land > 0)) { ctx.fillStyle = "rgba(160,220,255,.12)"; ctx.fillRect(s.x - s.r, s.y, s.r * 2, 130); }
+  }
+  // 브레스
+  const B = R.busy, m = raidMouth();
+  if (B?.k === "breath") {
+    const col = RAID_EL_COL[B.el];
+    if (B.stage === "tele") {
+      ctx.save(); ctx.translate(m.x, m.y); ctx.fillStyle = hexA(col, 0.14);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 640, Math.min(B.a0, B.a1), Math.max(B.a0, B.a1)); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = hexA(col, 0.8); ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(B.a0) * 640, Math.sin(B.a0) * 640); ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+    } else {
+      ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(B.a);
+      const g = ctx.createLinearGradient(0, 0, 640, 0); g.addColorStop(0, "rgba(255,255,255,.95)"); g.addColorStop(0.15, hexA(col, 0.9)); g.addColorStop(1, hexA(col, 0.2));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(640, -84); ctx.lineTo(640, 84); ctx.lineTo(0, 10); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // 꼬리
+  if (B?.k === "tail" && B.stage === "sweep") {
+    ctx.save(); ctx.translate(B.x, B.y); ctx.scale(B.dir, 1);
+    ctx.fillStyle = "#3a2614"; ctx.beginPath(); ctx.moveTo(-W, -26); ctx.quadraticCurveTo(-40, -36, 30, 0); ctx.quadraticCurveTo(-40, 36, -W, 26); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#d8a040"; for (let k = 0; k < 6; k++) poly([[-40 - k * 50, -24], [-25 - k * 50, -42], [-10 - k * 50, -22]], "#d8a040");
+    ctx.restore();
+  }
+  // 고대의 숨결
+  if (R.ancient) {
+    const A = R.ancient;
+    if (A.stage === "tele") {
+      const k = 1 - A.t / 2.6;
+      ctx.fillStyle = `rgba(255,200,80,${0.05 + 0.15 * k * (0.6 + 0.4 * Math.sin(t * 16))})`; ctx.fillRect(0, RAID_TOP - 20, W, H);
+      ctx.save(); ctx.shadowColor = "#ffd24a"; ctx.shadowBlur = 40 * k; ctx.fillStyle = `rgba(255,240,180,${0.5 + 0.5 * k})`; ctx.beginPath(); ctx.arc(m.x, m.y, 10 + 22 * k, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    } else {
+      ctx.save();
+      const g = ctx.createRadialGradient(m.x, m.y, 10, m.x, m.y, 700); g.addColorStop(0, "rgba(255,255,230,.95)"); g.addColorStop(0.4, "rgba(255,190,80,.75)"); g.addColorStop(1, "rgba(255,90,30,.45)");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // 비늘 그림자 (숨는 곳)
+      ctx.fillStyle = "rgba(30,20,10,.75)";
+      for (const s of R.scales) if (!(s.land > 0)) {
+        const a = Math.atan2(s.y - m.y, s.x - m.x), ds = Math.hypot(s.x - m.x, s.y - m.y), w = Math.asin(Math.min(1, (s.r + 3) / ds));
+        ctx.beginPath(); ctx.moveTo(s.x + Math.cos(a - Math.PI / 2) * s.r, s.y + Math.sin(a - Math.PI / 2) * s.r);
+        ctx.lineTo(m.x + Math.cos(a - w) * 800, m.y + Math.sin(a - w) * 800); ctx.lineTo(m.x + Math.cos(a + w) * 800, m.y + Math.sin(a + w) * 800);
+        ctx.lineTo(s.x + Math.cos(a + Math.PI / 2) * s.r, s.y + Math.sin(a + Math.PI / 2) * s.r); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  // 위쪽: 전체 체력 바와 이번 판 피해
+  const g = raidG(R);
+  ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.beginPath(); ctx.roundRect(10, 30, W - 20, 10, 5); ctx.fill();
+  ctx.fillStyle = "#d8a040"; ctx.beginPath(); ctx.roundRect(10, 30, Math.max(10, (W - 20) * g), 10, 5); ctx.fill();
+  for (const at of [0.75, 0.5, 0.25]) { ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.fillRect(10 + (W - 20) * at - 1, 28, 2, 14); }
+  ctx.font = "11px 'Nanum Gothic Coding', monospace"; ctx.textAlign = "left"; ctx.fillStyle = "#efe6d8";
+  ctx.fillText(`피해 ${compact(Math.round(R.dmg))} · ×${raidDmgMul(R).toFixed(2)}`, 10, 54);
+}
+// 엄폐물 비늘 모양
+function scaleShape(rr, t) {
+  ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 8;
+  const g = ctx.createLinearGradient(0, -rr, 0, rr); g.addColorStop(0, "#e8c070"); g.addColorStop(1, "#7a5420");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -rr * 1.15); ctx.quadraticCurveTo(rr * 1.2, -rr * 0.3, 0, rr); ctx.quadraticCurveTo(-rr * 1.2, -rr * 0.3, 0, -rr * 1.15); ctx.fill();
+  ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(255,240,200,.6)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -rr); ctx.lineTo(0, rr * 0.8); ctx.stroke();
+}
+// 무피격 배율 (이번 판 피해 표시용)
+const raidDmgMul = R => 1 + RAID_NOHIT_MAX * Math.min(1, R.noHitT / RAID_NOHIT_T);
+// 부위별로 받는 피해 배율 (hit에서 부름)
+const raidHitMul = m => (m.kind === "rdHead" ? RAID_HEAD_MUL : 1) * raidDmgMul(run.raid);
+const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+
+DRAW.rdHead = (m, t) => {   // 고대 용왕 머리: 부러진 뿔 왕관, 빛나는 눈, 긴 주둥이
+  const r = m.r, hit = m.flash > 0, R = run.raid, col = RAID_EL_COL[R?.el || "fire"];
+  ctx.fillStyle = "#2a1a0e"; ctx.fillRect(-r * 0.55, -r * 2.2, r * 1.1, r * 1.6);   // 목
+  for (const s of [-1, 1]) {   // 뿔 (오른쪽은 부러짐)
+    ctx.fillStyle = "#d8c8a0";
+    ctx.beginPath(); ctx.moveTo(s * r * 0.5, -r * 0.6); ctx.quadraticCurveTo(s * r * 1.4, -r * 1.2, s * r * (s > 0 ? 1.1 : 1.6), -r * (s > 0 ? 1.3 : 2.0)); ctx.lineTo(s * r * 0.75, -r * 0.45); ctx.closePath(); ctx.fill();
+  }
+  for (let k = -2; k <= 2; k++) poly([[k * r * 0.22 - 6, -r * 0.78], [k * r * 0.22, -r * (1.05 + (k % 2 ? 0 : 0.2))], [k * r * 0.22 + 6, -r * 0.78]], "#e8c050");   // 왕관 가시
+  const g = ctx.createRadialGradient(0, -r * 0.2, 4, 0, 0, r * 1.1);
+  g.addColorStop(0, hit ? "#fff" : "#6a4a26"); g.addColorStop(1, hit ? "#ffd" : "#2e1e10");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(-r * 0.95, -r * 0.4); ctx.quadraticCurveTo(-r, r * 0.5, -r * 0.45, r * 1.05); ctx.lineTo(r * 0.45, r * 1.05); ctx.quadraticCurveTo(r, r * 0.5, r * 0.95, -r * 0.4); ctx.quadraticCurveTo(0, -r * 0.95, -r * 0.95, -r * 0.4); ctx.fill();
+  ctx.strokeStyle = "rgba(216,160,64,.5)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = 16;
+  for (const s of [-1, 1]) { ctx.fillStyle = "#ffe6a0"; ctx.beginPath(); ctx.ellipse(s * r * 0.42, -r * 0.08, r * 0.2, r * 0.09, s * 0.35, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#1a0e05"; ctx.fillRect(s * r * 0.42 - 1.5, -r * 0.16, 3, r * 0.16); }
+  ctx.restore();
+  ctx.fillStyle = "#1a0e05"; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * r * 0.18, r * 0.82, 3, 0, Math.PI * 2); ctx.fill(); }   // 콧구멍
+  const open = R?.busy?.k === "breath" || R?.ancient ? 1 : 0;
+  ctx.fillStyle = open ? col : "#1a0e05"; ctx.fillRect(-r * 0.35, r * 1.0, r * 0.7, 3 + open * 8);
+  for (let k = -2; k <= 2; k++) poly([[k * r * 0.14 - 4, r * 1.0], [k * r * 0.14, r * 1.12], [k * r * 0.14 + 4, r * 1.0]], "#f0e6d0");
+};
+DRAW.rdClaw = (m, t) => {   // 앞발: 세 갈래 발톱, 꺾이면 기울어짐
+  const r = m.r, hit = m.flash > 0, down = m.down > 0;
+  ctx.save(); if (down) ctx.rotate(m.side * 0.35);
+  ctx.fillStyle = "#2a1a0e"; ctx.fillRect(-r * 0.6, -r * 3, r * 1.2, r * 2.4);   // 팔
+  ctx.fillStyle = hit ? "#fff" : "#4a321a"; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(216,160,64,.5)"; ctx.lineWidth = 2; ctx.stroke();
+  for (let k = -1; k <= 1; k++) { ctx.fillStyle = "#e8dcc0"; ctx.beginPath(); ctx.moveTo(k * r * 0.55 - 5, r * 0.5); ctx.quadraticCurveTo(k * r * 0.7, r * 1.2, k * r * 0.62 + 2, r * 1.35); ctx.lineTo(k * r * 0.55 + 5, r * 0.5); ctx.closePath(); ctx.fill(); }
+  if (down) { ctx.fillStyle = "#ffd24a"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center"; ctx.fillText("✦", 0, -r * 0.2 + Math.sin(t * 8) * 3); }
+  ctx.restore();
+};
+UPRIGHT.add("rdHead"); UPRIGHT.add("rdClaw"); ULT_FIXED.add("rdHead"); ULT_FIXED.add("rdClaw");
 
 
 // ══════════ 극악 도전 과제 (v154) ══════════
@@ -13010,6 +13494,9 @@ function normalize(s) {
     pity: { sword: s.pity?.sword | 0, pick: s.pity?.pick | 0 },
     armorV: ARMOR_V,
     tree: Object.fromEntries(Object.keys(s.tree || {}).filter(id => TREE[id]).map(id => [id, true])),
+    raid: s.raid && typeof s.raid === "object" && typeof s.raid.wk === "string"
+      ? { wk: s.raid.wk, max: Math.max(1, +s.raid.max || 1), hp: Math.max(0, +s.raid.hp || 0), dmg: +s.raid.dmg || 0, runs: s.raid.runs | 0, best: +s.raid.best || 0,
+          killed: !!s.raid.killed, day: String(s.raid.day || ""), used: clamp(s.raid.used | 0, 0, 99) } : null,
     w3: { best: Object.fromEntries(Object.entries(s.w3?.best || {}).filter(([k, v]) => TEST ? /^\d+-\d+$/.test(k) : +k.split('-')[0] <= W3_OPEN_CH).map(([k, v]) => [k, clamp(v | 0, 0, 3)])),
           chests: Object.fromEntries(Object.entries(s.w3?.chests || {}).map(([k, v]) => [k, Array.isArray(v) ? v.filter(x => Number.isInteger(x)) : []])),
           mark: Object.fromEntries(Object.keys(s.w3?.mark || {}).filter(id => /^[0-4][0-3]$/.test(id)).map(id => [id, true])) },
