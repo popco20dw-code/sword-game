@@ -215,6 +215,8 @@ main { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }   /* 아
   background: radial-gradient(circle, color-mix(in srgb, var(--c) 30%, transparent), transparent 66%); pointer-events: none;
 }
 .art { width: 120px; height: 190px; transition: filter .3s; position: relative; z-index: 1; }
+.skin-btn { margin: 4px auto 0; display: block; padding: 6px 12px; border-radius: 999px; border: 1px solid #d8a040; background: transparent; color: #f0c35a; font-size: 12px; }
+.skin-btn.on { background: linear-gradient(90deg, #5a2a10, #8a4a18); color: #ffe0a0; }
 .art svg, .side-art svg, #rock-art svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .side-art { display: block; width: 30px; height: 30px; }
 .anvil-art { width: 124px; margin-top: -4px; position: relative; }
@@ -964,6 +966,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
         </div>
         <div class="level" id="level">+0</div>
         <div class="name" id="name">나무 검</div>
+        <button type="button" class="skin-btn" id="skin-btn" hidden></button>
         <div class="perk" id="perk" hidden></div>
         <div class="msg info" id="msg" role="status">모루 위에 검을 올렸습니다.</div>
         <dl class="odds" id="odds"></dl>
@@ -1072,7 +1075,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v235";
+const GAME_VERSION = "v236";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1439,7 +1442,7 @@ const perRock = () => Math.round(rockGold() * MINE_HAND) * (state.oil > 0 ? 2 : 
 let state = { gold: START_GOLD, sword: 0, pick: 0, mined: 0, mine: null, torch: 0, dyn: 0, dyn2: 0, log: [], inv: emptyInv(), oil: 0, useHalf: false, shopV: 2, merchant: null,
               mats: emptyMats(), runes: 0, skills: {}, equip: [null, null, null, null, null], chars: { adventurer: true }, char: "adventurer", miners: 0, lastTick: 0, dungeonBest: 0, dungeonClears: 0, dungeon2Best: 0, dungeon2Clears: 0,
   xp: 0, mlv: 1, traits: { str: 0, vit: 0, dex: 0, luck: 0 }, quest: 0, bossKills: {}, ended: false,
-              best: 0, nickname: "", friends: [], savedAt: 0, armor: emptyArmor(), coupons: [], questV: QUEST_VER, charLv: {}, shards: {}, souls: 0, ctickets: 0, ctPity: 0, ctPts: 1, cpulls: 0, charV: CHAR_V, astones: 0, armorV: ARMOR_V, tree: {}, pity: { sword: 0, pick: 0 }, w3: { best: {}, chests: {}, mark: {} } };
+              best: 0, nickname: "", friends: [], savedAt: 0, armor: emptyArmor(), coupons: [], questV: QUEST_VER, charLv: {}, shards: {}, souls: 0, ctickets: 0, ctPity: 0, ctPts: 1, cpulls: 0, charV: CHAR_V, astones: 0, armorV: ARMOR_V, tree: {}, pity: { sword: 0, pick: 0 }, w3: { best: {}, chests: {}, mark: {} }, skins: {}, skin: null };
 
 // 강화에 필요한 재료가 있으면 [재료, 개수, 충분한지]
 // 필요한 재료 목록 [[재료, 개수, 충분한지], ...] 또는 null
@@ -1479,6 +1482,12 @@ const fitting = t => t === 0 ? "#8a6a3c" : t < 5 ? "#aab3c2" : "#e0b84e";   // �
 
 // 단계가 오를수록 칼날이 넓어지고, 가드가 날개 모양이 되고, 보석과 문양과 반짝임이 붙는다
 let svgUid = 0;
+// ── 검 외형(스킨) ── 레벨·능력은 그대로, 모양과 휘두르는 효과·소리만 바뀜 (v236)
+const SKINS = { dragonKing: { name: "고대 용왕검", grip: 0.79, trail: "#ff7a3a" } };
+const DK_SRC = "data:image/png;base64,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";
+const DK_IMG = new Image(); DK_IMG.src = DK_SRC;
+const skinOn = () => state.skin && state.skins?.[state.skin] ? state.skin : null;
+
 function swordSvg(t) {
   const uid = "bc" + (++svgUid);
   const w = 12 + Math.min(t, 9) * 0.7, g = 26 + Math.min(t, 9) * 2, m = fitting(t), top = t >= 6 ? 143 : 150;
@@ -1822,9 +1831,10 @@ function render() {
 
   // 그림은 종류나 단계 색이 바뀔 때만 다시 그린다
   const paint = (el, kind, tier) => {
-    if (el.dataset.key === kind + tier) return;
-    el.dataset.key = kind + tier;
-    el.innerHTML = kind === "sword" ? swordSvg(tier) : pickSvg(tier);
+    const sk = kind === "sword" ? skinOn() : null;
+    if (el.dataset.key === kind + tier + (sk || "")) return;
+    el.dataset.key = kind + tier + (sk || "");
+    el.innerHTML = sk ? `<img src="${DK_SRC}" alt="" style="width:100%;height:100%;object-fit:contain;display:block">` : kind === "sword" ? swordSvg(tier) : pickSvg(tier);
     el.style.setProperty("--c", COLORS[tier]);
   };
   const art = $("art");
@@ -1836,6 +1846,9 @@ function render() {
 
   $("level").textContent = "+" + lv;
   $("name").textContent = item.names[t];
+  const skb = $("skin-btn"), ownSkin = current === "sword" && state.skins?.dragonKing;
+  skb.hidden = !ownSkin;
+  if (ownSkin) { skb.textContent = skinOn() ? "외형: 고대 용왕검 · 해제" : "외형: 고대 용왕검 · 장착"; skb.classList.toggle("on", !!skinOn()); }
   $("perk").hidden = current !== "pick";
   $("perk").textContent = `돌 하나당 ${won(perRock())}`;
   $("msg").textContent = msgs[current][0];
@@ -2496,6 +2509,8 @@ const SFX = {
   gem:     [0.05, () => { tone(1760, 0.15, { type: "sine", vol: 0.15 }); tone(2637, 0.2, { type: "sine", vol: 0.1, at: 0.06 }); }],
   learn:   [0,    () => notes([392, 523, 659, 784], 0.06, { type: "triangle", vol: 0.15, dur: 0.15 })],
   swing:   [0.08, () => noise(0.09, { vol: 0.12, filter: "bandpass", freq: 2500, to: 900, q: 0.8 })],
+  dkSwing: [0.08, () => { noise(0.14, { vol: 0.16, filter: "bandpass", freq: 900, to: 300, q: 0.9 }); tone(110, 0.12, { type: "sawtooth", vol: 0.06, to: 60 }); noise(0.05, { vol: 0.05, filter: "highpass", freq: 4000, at: 0.05 }); }],
+  dkCrit:  [0.12, () => { tone(70, 0.22, { type: "sine", vol: 0.22, to: 40 }); noise(0.25, { vol: 0.12, freq: 700, to: 150 }); }],
   kill:    [0.06, () => tone(520, 0.08, { type: "triangle", vol: 0.12, to: 880 })],
   hurt:    [0.15, () => { noise(0.1, { vol: 0.18, freq: 800 }); tone(180, 0.12, { type: "square", vol: 0.08, to: 90 }); }],
   bossIn:  [0,    () => { tone(110, 0.9, { type: "sawtooth", vol: 0.12, attack: 0.08 }); tone(147, 0.9, { type: "sawtooth", vol: 0.08, attack: 0.08 }); tone(98, 0.6, { type: "sawtooth", vol: 0.1, at: 0.45 }); }],
@@ -5182,7 +5197,7 @@ function enterZone(key) {
   const arm = armorSnapshot();
   const hp = Math.round((myHp() + (armorUnlocked() ? armorHpTotal() : 0)) * (1 + treeStats().hp / 100));
   run = {
-    zone, atk: myAtk(), swordColor: COLORS[tierIndex(state.sword, ITEMS.sword)], charColor: CH[state.char].color, charKey: state.char, floor: getFloor(zone.practice != null ? DUNGEON : zone.floorKey ? { key: zone.floorKey, bg: zone.bg, theme: zone.theme } : zone),
+    zone, atk: myAtk(), skin: SKINS[skinOn()] || null, swordColor: skinOn() ? SKINS[skinOn()].trail : COLORS[tierIndex(state.sword, ITEMS.sword)], charColor: CH[state.char].color, charKey: state.char, floor: getFloor(zone.practice != null ? DUNGEON : zone.floorKey ? { key: zone.floorKey, bg: zone.bg, theme: zone.theme } : zone),
     p: { x: W / 2, y: H / 2, hp, max: hp, atkCd: 0, swing: 0, aim: -Math.PI / 2, hurt: 0,
          dir: { x: 0, y: -1 }, invuln: 0, dash: null },
     mobs: [], fx: [], rings: [], bombs: [], kills: 0, spawnCd: 0.6, over: false, time: 0,
@@ -5967,7 +5982,8 @@ function hit(m, mult, from = run.p) {   // from이 null이면 위에서 떨어�
       fx(m.x, m.y - m.r - 26, "흡수 저지!", "#7fd18b", 16);
     }
   }
-  sparksAt(m.x, m.y, crit ? "#ffd24a" : "#ffffff", crit ? 6 : 2, 90);
+  sparksAt(m.x, m.y, run.skin && run.basicHit ? (crit ? "#ffd24a" : "#ff7a3a") : crit ? "#ffd24a" : "#ffffff", crit ? 6 : run.skin && run.basicHit ? 3 : 2, 90);
+  if (run.skin && run.basicHit && crit) { ring(m.x, m.y, m.r + 14, "#ff7a3a"); sfx("dkCrit"); }
   fx(m.x + (Math.random() - 0.5) * 16, m.y - m.r, dmg.toLocaleString("ko-KR"),
      crit ? "#ffd24a" : "#efe6d8", crit ? 16 : 12);
   // 피의 갈증은 여러 마리를 한 번에 베어도 0.3초에 한 번만 회복
@@ -6209,7 +6225,11 @@ function update(dt) {
         Math.hypot(a.x - p.x, a.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? a : b);
       if (!p.dash) p.aim = Math.atan2(near.y - p.y, near.x - p.x);
       p.swing = SWING_TIME;
-      sfx("swing");
+      if (r.skin) {   // 고대 용왕검: 낮게 울리는 불꽃 휘두르기와 불씨
+        sfx("dkSwing");
+        const ex = p.x + Math.cos(p.aim) * range * 0.8, ey = p.y + Math.sin(p.aim) * range * 0.8;
+        sparksAt(ex, ey, Math.random() < 0.5 ? "#ff9a3d" : "#ffd24a", 4, 110);
+      } else sfx("swing");
       p.swingDir = -(p.swingDir || 1);   // 한 번은 오른쪽에서 왼쪽, 다음엔 왼쪽에서 오른쪽으로
       p.atkCd = ATK_INTERVAL * (frenzy ? 0.5 : 1) / (1 + r.tree.atkSpd / 100);
       if (isChar("demon")) p.hp = Math.max(1, p.hp - p.max * 0.01);
@@ -11935,8 +11955,8 @@ function draw() {
     ctx.globalAlpha = 0.45 * (p.swing / SWING_TIME) + 0.15;
     const g = ctx.createRadialGradient(p.x, p.y, P_R, p.x, p.y, range);
     g.addColorStop(0, "rgba(255,255,255,0)");
-    g.addColorStop(0.7, "rgba(255,255,255,.35)");
-    g.addColorStop(1, r.swordColor);
+    g.addColorStop(0.7, r.skin ? "rgba(255,170,60,.55)" : "rgba(255,255,255,.35)");
+    g.addColorStop(1, r.skin ? "#ff4a1a" : r.swordColor);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(p.x, p.y, range, a0, a1);
@@ -11947,6 +11967,14 @@ function draw() {
   }
   const reach = p.swing > 0 ? range * 0.85 : 30;
   const hx = p.x + Math.cos(bladeA) * 9, hy = p.y + Math.sin(bladeA) * 9;
+  if (r.skin) {   // 외형: 그림 검을 손잡이 기준으로 돌려 그림
+    const L = (reach + 6) / r.skin.grip, wd = L * DK_IMG.width / (DK_IMG.height || 1);
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(bladeA + Math.PI / 2);
+    if (p.swing > 0) { ctx.shadowColor = "#ff7a3a"; ctx.shadowBlur = 14; }
+    if (DK_IMG.complete && DK_IMG.naturalWidth) ctx.drawImage(DK_IMG, -wd / 2, -L * r.skin.grip, wd, L);
+    ctx.restore();
+    blob(hx, hy, 5, 5, r.charColor);
+  } else {
   ctx.save();
   if (tierIndex(state.sword, ITEMS.sword) >= 2) { ctx.shadowColor = r.swordColor; ctx.shadowBlur = 8; }
   ctx.strokeStyle = r.swordColor;
@@ -11965,6 +11993,7 @@ function draw() {
   ctx.moveTo(hx + Math.cos(bladeA + Math.PI / 2) * 5, hy + Math.sin(bladeA + Math.PI / 2) * 5);
   ctx.lineTo(hx - Math.cos(bladeA + Math.PI / 2) * 5, hy - Math.sin(bladeA + Math.PI / 2) * 5);
   ctx.stroke();
+  }
   drawCharacter(ctx, r.charKey, p.x, p.y, P_R, p.aim, t, p.hurt > 0);
   }
   if (p.frozen > 0) {
@@ -12296,6 +12325,7 @@ $("zones").addEventListener("click", e => {
   else if (equip) toggleEquip(equip.dataset.equip);
 });
 $("hunt-exit").addEventListener("click", () => endRun(false));
+$("skin-btn").addEventListener("click", () => { if (!state.skins?.dragonKing) return; state.skin = skinOn() ? null : "dragonKing"; sfx(state.skin ? "dkCrit" : "click"); commit(); });
 $("retry").addEventListener("click", () => run?.chal ? startChallenge(run.chal.def.id) : run?.raid ? raidEnter() : enterZone(run.zone.key));
 $("to-zones").addEventListener("click", () => {
   const wasChal = !!run?.chal;
@@ -12330,7 +12360,16 @@ const RAID_PHASES = [
   { name: "세 속성 각성", at: 0.5, call: "속성 각성! 가슴 색 구역으로" }, { name: "용왕의 분노", at: 0.25, call: "용왕의 분노! 운석 주의" },
 ];
 const RAID_EL = ["fire", "ice", "bolt"], RAID_EL_COL = { fire: "#ff7a3a", ice: "#8fe0ff", bolt: "#ffe066" };
-const RAID_REWARD = { star: 10, runes: 10, perPhase: 2, kill: { ctickets: 5, star: 200, runes: 200 } };
+const RAID_REWARD = { perPhase: 2, kill: { ctickets: 5, star: 200, runes: 200 }, dupStar: 100 };
+// 보상 상자 5단계: 이번 도전에서 넣은 피해 ÷ 내 공격력 (기여도). 상자마다 고대 용왕검 확률
+const RAID_BOX = [
+  { name: "청동 상자", need: 0, skin: 1, star: 10, runes: 10, col: "#c08a5a" },
+  { name: "은 상자", need: 80, skin: 3, star: 15, runes: 15, col: "#cfd8e0" },
+  { name: "금 상자", need: 150, skin: 6, star: 22, runes: 22, col: "#ffd24a" },
+  { name: "용린 상자", need: 230, skin: 12, star: 32, runes: 32, col: "#ff9a3d" },
+  { name: "용왕의 상자", need: 320, skin: 20, star: 45, runes: 45, col: "#ff5a2a" },
+];
+const raidBoxOf = units => RAID_BOX.reduce((b, x, i) => units >= x.need ? i : b, 0);
 const RAID_HEAD_MUL = 2, RAID_NOHIT_MAX = 0.5, RAID_NOHIT_T = 12;   // 머리 ×2, 맞지 않고 12초 버티면 ×1.5까지
 const RAID_STAGGER = 30;                                             // 앞발: 공격력 × 30만큼 맞으면 4초 동안 내려앉음 (그동안 머리가 내려옴)
 
@@ -12358,10 +12397,11 @@ function raidView() {
       <p>내 누적 피해 ${compact(R.dmg)} · 최고 ${compact(R.best)} · 도전 ${R.runs}회</p>
       <p>도전 60초 · 도전권 <b>${left}</b>장 (자정에 ${RAID_TICKETS}장으로)</p>
       <p>머리 피해 ×2 · 무피격 피해 최대 ×1.5 · 앞발을 꺾으면 머리가 내려옴</p>
-      <p>보상: 도전마다 별의 파편·룬석 ${RAID_REWARD.star} + 단계×${RAID_REWARD.perPhase}</p>
+      <p>도전 보상 상자 (넣은 피해 ÷ 내 공격력): ${RAID_BOX.map(b => `<b style="color:${b.col}">${b.name.replace(" 상자", "")}</b> ${b.need}`).join(" · ")}</p>
+      <p>고대 용왕검 확률 ${RAID_BOX.map(b => b.skin + "%").join(" · ")} · 상자마다 별의 파편·룬석 ${RAID_BOX[0].star}~${RAID_BOX[4].star} + 단계×${RAID_REWARD.perPhase}</p>
       <p>처치: 뽑기권 ${RAID_REWARD.kill.ctickets} · 별의 파편 ${RAID_REWARD.kill.star} · 룬석 ${RAID_REWARD.kill.runes}</p>
       <div class="raid-go"><button data-raid="go" ${left <= 0 || R.killed ? "disabled" : ""}>도전</button><button class="tix" data-raid="tix">도전권 +3</button></div>
-      <div class="arche-acts"><span>테스트: 단계 고르기</span>${[0, 1, 2, 3].map(n => `<button data-raid="ph${n}">${n + 1}단계</button>`).join("")}<button data-raid="reset">초기화</button></div>
+      <div class="arche-acts"><span>테스트: 단계 고르기</span>${[0, 1, 2, 3].map(n => `<button data-raid="ph${n}">${n + 1}단계</button>`).join("")}<button data-raid="reset">초기화</button><button data-raid="skin">${state.skins?.dragonKing ? "스킨 빼앗기" : "스킨 받기"}</button></div>
     </div>`;
 }
 function raidClick(k) {
@@ -12369,6 +12409,7 @@ function raidClick(k) {
   if (k === "go") return raidEnter();
   if (k === "tix") R.used -= 3;   // 테스트 서버: 하루 3장 위로도 쌓임
   else if (k === "reset") state.raid = null;
+  else if (k === "skin") { state.skins ||= {}; state.skins.dragonKing = !state.skins.dragonKing; if (!state.skins.dragonKing) state.skin = null; }
   else if (k.startsWith("ph")) { const n = +k.slice(2); R.killed = false; R.hp = Math.round(R.max * [1, 0.74, 0.49, 0.24][n]); }
   commit(); renderZones();
 }
@@ -12582,16 +12623,22 @@ function raidFinish(dead) {
   const dmg = Math.round(R.dmg);
   S.dmg += dmg; S.runs++; S.best = Math.max(S.best, dmg);
   S.hp = Math.max(0, S.hp - dmg);
-  const got = [], add = RAID_REWARD.perPhase * R.phase;
-  state.mats.star += RAID_REWARD.star + add; state.runes += RAID_REWARD.runes + add;
-  got.push(`별의 파편 ${RAID_REWARD.star + add}`, `룬석 ${RAID_REWARD.runes + add}`);
+  const got = [], add = RAID_REWARD.perPhase * R.phase, bi = raidBoxOf(dmg / run.atk), box = RAID_BOX[bi];
+  state.mats.star += box.star + add; state.runes += box.runes + add;
+  got.push(`별의 파편 ${box.star + add}`, `룬석 ${box.runes + add}`);
+  let skin = false;
+  if (Math.random() * 100 < box.skin) {
+    skin = true;
+    if (state.skins?.dragonKing) { state.mats.star += RAID_REWARD.dupStar; got.push(`고대 용왕검 중복 → 별의 파편 ${RAID_REWARD.dupStar}`); }
+    else { (state.skins ||= {}).dragonKing = true; state.log.unshift({ text: "고대 용왕검 획득", delta: "외형" }); }
+  }
   if (S.hp <= 0 && !S.killed) {
     S.killed = true; const K = RAID_REWARD.kill;
     state.ctickets += K.ctickets; state.mats.star += K.star; state.runes += K.runes;
     got.push(`처치 보상: 뽑기권 ${K.ctickets} · 별의 파편 ${K.star} · 룬석 ${K.runes}`);
     sfx("fanfare");
   }
-  R.result = { dmg, pct: dmg / S.max * 100, got, g: S.hp / S.max, killed: S.killed, dead: dead === true };
+  R.result = { dmg, pct: dmg / S.max * 100, got, g: S.hp / S.max, killed: S.killed, dead: dead === true, box: bi, skin };
   state.log.unshift({ text: `레이드 고대 용왕`, delta: `피해 ${(dmg / S.max * 100).toFixed(2)}%` });
   commit();
 }
@@ -12599,7 +12646,10 @@ function raidResult() {
   const X = run.raid?.result;
   if (!X) return;
   $("result-title").textContent = X.killed && run.raid.why === "kill" ? "고대 용왕 처치!" : X.dead ? "쓰러졌습니다" : run.raid.why === "time" ? "도전 종료" : "레이드 이탈";
-  $("result-loot").innerHTML = `넣은 피해 ${compact(X.dmg)} (전체의 ${X.pct.toFixed(2)}%)<br>전체 체력 ${(X.g * 100).toFixed(1)}% 남음<br>${X.got.join(" · ")}`;
+  const B = RAID_BOX[X.box];
+  $("result-loot").innerHTML = `넣은 피해 ${compact(X.dmg)} (전체의 ${X.pct.toFixed(2)}%)<br>전체 체력 ${(X.g * 100).toFixed(1)}% 남음<br>` +
+    `<b style="color:${B.col}">${"★".repeat(X.box + 1)}${"☆".repeat(4 - X.box)} ${B.name}</b><br>${X.got.join(" · ")}` +
+    (X.skin ? `<br><img src="${DK_SRC}" alt="" style="height:90px;margin-top:6px;filter:drop-shadow(0 0 10px #ff7a3a)"><br><b style="color:#ffb060">고대 용왕검 획득!</b><br><small>대장간 검 화면에서 장착</small>` : "");
   $("to-zones").textContent = "사냥터 목록";
 }
 W2AI.rdHead = W2AI.rdClaw = () => {};
@@ -12717,7 +12767,11 @@ function drawRaidOver(r, t) {
   ctx.fillStyle = "#d8a040"; ctx.beginPath(); ctx.roundRect(10, 30, Math.max(10, (W - 20) * g), 10, 5); ctx.fill();
   for (const at of [0.75, 0.5, 0.25]) { ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.fillRect(10 + (W - 20) * at - 1, 28, 2, 14); }
   ctx.font = "11px 'Nanum Gothic Coding', monospace"; ctx.textAlign = "left"; ctx.fillStyle = "#efe6d8";
-  ctx.fillText(`피해 ${compact(Math.round(R.dmg))} · ×${raidDmgMul(R).toFixed(2)}`, 10, 54);
+  const bi = raidBoxOf(R.dmg / r.atk), nx = RAID_BOX[bi + 1];
+  ctx.fillText(`피해 ${compact(Math.round(R.dmg))} · ×${raidDmgMul(R).toFixed(2)} · `, 10, 54);
+  const w0 = ctx.measureText(`피해 ${compact(Math.round(R.dmg))} · ×${raidDmgMul(R).toFixed(2)} · `).width;
+  const bt = RAID_BOX[bi].name + (nx ? ` (다음 ${Math.floor(R.dmg / r.atk / nx.need * 100)}%)` : "");
+  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(bt, 10 + w0, 54); ctx.fillStyle = RAID_BOX[bi].col; ctx.fillText(bt, 10 + w0, 54);
 }
 // 엄폐물 비늘 모양
 function scaleShape(rr, t) {
@@ -13609,7 +13663,7 @@ function renderMine() {
 const fresh = () => ({ gold: START_GOLD, sword: 0, pick: 0, mined: 0, mine: null, torch: 0, dyn: 0, dyn2: 0, log: [], inv: emptyInv(), oil: 0, useHalf: false, shopV: 2, merchant: null,
                        mats: emptyMats(), runes: 0, skills: {}, equip: [null, null, null, null, null], chars: { adventurer: true }, char: "adventurer", miners: 0, lastTick: 0, dungeonBest: 0, dungeonClears: 0, dungeon2Best: 0, dungeon2Clears: 0,
   xp: 0, mlv: 1, traits: { str: 0, vit: 0, dex: 0, luck: 0 }, quest: 0, bossKills: {}, ended: false,
-                       best: 0, nickname: "", friends: [], savedAt: 0, armor: emptyArmor(), coupons: [], questV: QUEST_VER, charLv: {}, shards: {}, souls: 0, ctickets: 0, ctPity: 0, ctPts: 1, cpulls: 0, charV: CHAR_V, astones: 0, armorV: ARMOR_V, tree: {}, pity: { sword: 0, pick: 0 }, w3: { best: {}, chests: {}, mark: {} } });
+                       best: 0, nickname: "", friends: [], savedAt: 0, armor: emptyArmor(), coupons: [], questV: QUEST_VER, charLv: {}, shards: {}, souls: 0, ctickets: 0, ctPity: 0, ctPts: 1, cpulls: 0, charV: CHAR_V, astones: 0, armorV: ARMOR_V, tree: {}, pity: { sword: 0, pick: 0 }, w3: { best: {}, chests: {}, mark: {} }, skins: {}, skin: null });
 
 function normalize(s) {
   const o = {
@@ -13666,6 +13720,8 @@ function normalize(s) {
     pity: { sword: s.pity?.sword | 0, pick: s.pity?.pick | 0 },
     armorV: ARMOR_V,
     tree: Object.fromEntries(Object.keys(s.tree || {}).filter(id => TREE[id]).map(id => [id, true])),
+    skins: Object.fromEntries(Object.keys(s.skins || {}).filter(k => SKINS[k]).map(k => [k, true])),
+    skin: SKINS[s.skin] && s.skins?.[s.skin] ? s.skin : null,
     raid: s.raid && typeof s.raid === "object" && typeof s.raid.wk === "string"
       ? { wk: s.raid.wk, max: Math.max(1, +s.raid.max || 1), hp: Math.max(0, +s.raid.hp || 0), dmg: +s.raid.dmg || 0, runs: s.raid.runs | 0, best: +s.raid.best || 0,
           killed: !!s.raid.killed, day: String(s.raid.day || ""), used: clamp(s.raid.used | 0, -999, 99) } : null,
