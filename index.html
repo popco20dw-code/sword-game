@@ -1132,7 +1132,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v259";
+const GAME_VERSION = "v260";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -9093,6 +9093,30 @@ function shade(hex, amt) {
   return (shadeCache[key] = `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`);
 }
 
+// 도트 칼 (v260): 각도마다 픽셀을 직접 찍어서 돌려도 안 깨짐. 손잡이 위치 기준, 방향 64칸·길이 4칸 단위로 저장
+function pxSword(hx, hy, a, L, col) {
+  const da = Math.round(a / (Math.PI / 32)), q = Math.max(8, Math.round(L / 4) * 4), k = `sw:${((da % 64) + 64) % 64}:${q}:${col}`;
+  let c = pxSprCache.get(k);
+  if (!c) {
+    const an = da * Math.PI / 32, ux = Math.cos(an), uy = Math.sin(an), R = q + 8, S = R * 2 + 1;
+    c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d");
+    const hi = shade(col, 0.55), mid = col, dk = shade(col, -0.45), OUT = "#1a120a", GOLD = "#e0b040", GOLDD = "#8a6018", GRIP = "#5a3418";
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = x - R, dy = y - R, u = dx * ux + dy * uy, v = -dx * uy + dy * ux, av = Math.abs(v);
+      let f = null;
+      if (u >= 3 && u <= q) {   // 칼날: 끝으로 갈수록 가늘어짐
+        const w = u > q - 6 ? 1.9 * (q - u) / 6 + 0.3 : 1.9;
+        if (av <= w * 0.35) f = hi; else if (av <= w) f = v < 0 ? mid : dk; else if (av <= w + 1) f = OUT;
+      } else if (u >= 1 && u < 3) { if (av <= 4.2) f = u < 2 ? GOLD : GOLDD; else if (av <= 5.2) f = OUT; }   // 가드
+      else if (u >= -4 && u < 1) { if (av <= 0.9) f = GRIP; else if (av <= 1.9) f = OUT; }   // 손잡이
+      else if (u >= -6.5 && u < -4) { if (Math.hypot(u + 5.2, v) <= 1.4) f = GOLD; else if (Math.hypot(u + 5.2, v) <= 2.4) f = OUT; }   // 폼멜
+      if (f) { g.fillStyle = f; g.fillRect(x, y, 1, 1); }
+    }
+    c.R = R; pxSprCache.set(k, c);
+  }
+  ctx.drawImage(c, Math.round(hx) - c.R, Math.round(hy) - c.R);
+}
+
 // 둥근 덩어리. 불투명한 색이면 왼쪽 위에서 빛을 받는 공처럼 칠해서 입체감을 준다
 function blob(x, y, rx, ry, fill) {
   if (fill[0] === "#" && fill.length === 7 && rx >= 5) {
@@ -13700,6 +13724,9 @@ function draw() {
       ctx.save(); ctx.fillStyle = `rgba(255,236,190,${k})`; ctx.shadowColor = "#ffb060"; ctx.shadowBlur = 8;
       ctx.beginPath(); ctx.moveTo(sx, sy - sz); ctx.lineTo(sx + sz * 0.28, sy - sz * 0.28); ctx.lineTo(sx + sz, sy); ctx.lineTo(sx + sz * 0.28, sy + sz * 0.28); ctx.lineTo(sx, sy + sz); ctx.lineTo(sx - sz * 0.28, sy + sz * 0.28); ctx.lineTo(sx - sz, sy); ctx.lineTo(sx - sz * 0.28, sy - sz * 0.28); ctx.closePath(); ctx.fill(); ctx.restore(); }
     blob(hx, hy, 5, 5, r.charColor);
+  } else if (PX()) {   // 도트 칼 (v260)
+    ctx.save(); if (tierIndex(state.sword, ITEMS.sword) >= 2) { ctx.shadowColor = r.swordColor; ctx.shadowBlur = 8; }
+    pxSword(hx, hy, bladeA, reach - 9, r.swordColor); ctx.restore();
   } else {
   ctx.save();
   if (tierIndex(state.sword, ITEMS.sword) >= 2) { ctx.shadowColor = r.swordColor; ctx.shadowBlur = 8; }
