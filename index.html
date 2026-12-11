@@ -97,6 +97,7 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0; 
   border: 1px solid var(--warn); background: radial-gradient(circle at 50% 0%, #4a3a1c, var(--panel) 70%); box-shadow: 0 0 60px -10px var(--warn);
 }
 .ending-card small { color: var(--ember); letter-spacing: .1em; }
+.px-end-art { width: 100%; max-width: 360px; justify-self: center; image-rendering: pixelated; border: 2px solid #0d0805; }
 .ending-card h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 34px; color: var(--warn); }
 .ending-card p { margin: 0; color: var(--muted); line-height: 1.7; }
 .ending-card p b { color: var(--fg); font-weight: 400; font-family: var(--mono); }
@@ -1141,7 +1142,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v265";
+const GAME_VERSION = "v266";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -3434,7 +3435,42 @@ function claimQuest() {
   commit();
 }
 
+// 도트 화면: 엔딩 카드 위 그림 — 내 캐릭터와 땅에 꽂은 검, 엔딩마다 배경 (v266)
+function pxEndingArt(n) {
+  const w = 120, h = 64, cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.className = "px-end-art";
+  const g = cv.getContext("2d"), R = (x, y, ww, hh, c) => { g.fillStyle = c; g.fillRect(x, y, ww, hh); };
+  let sd = 11 + n; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const sky = n === 3 ? ["#f6ecd2", "#f0e2c2", "#e9d6af", "#e1c99c"] : n === 2 ? ["#0b0a1e", "#131130", "#1c1942", "#272255"] : ["#140a0a", "#241210", "#381a12", "#552814"];
+  sky.forEach((c, i) => R(0, i * 12, w, 12, c));
+  if (n === 1) {   // 붉은 하늘, 먼 산, 떨어지는 별 하나와 불씨
+    for (let x = 0; x < w; x++) { const hh = 6 + Math.round(5 * Math.abs(Math.sin(x * 0.07)) + 3 * Math.sin(x * 0.23)); R(x, 50 - hh, 1, hh, "#1c0e0a"); }
+    for (let i = 0; i < 10; i++) R(96 - i * 2, 6 + i, 2, 1, i < 2 ? "#fff6d8" : `rgba(255,214,140,${1 - i / 10})`);
+    for (let i = 0; i < 16; i++) R(Math.floor(rnd() * w), 20 + Math.floor(rnd() * 30), 1, 1, rnd() < .5 ? "#ff9a3d" : "#ffd27a");
+  }
+  if (n === 2) {   // 별 하늘과 깨진 큰 별
+    for (let i = 0; i < 40; i++) R(Math.floor(rnd() * w), Math.floor(rnd() * 44), 1, 1, rnd() < .3 ? "#fff3a0" : "#c8c4ff");
+    const sx = 92, sy = 14;
+    for (let i = -6; i <= 6; i++) { R(sx + i, sy, 1, 1, "#fff6c8"); R(sx, sy + i, 1, 1, "#fff6c8"); }
+    for (let i = -3; i <= 3; i++) { R(sx + i, sy + i, 1, 1, "#ffd24a"); R(sx + i, sy - i, 1, 1, "#ffd24a"); }
+    R(sx - 1, sy - 1, 3, 3, "#ffffff");
+    for (const [dx, dy] of [[-10, 6], [9, 8], [-7, -8], [11, -5]]) R(sx + dx, sy + dy, 2, 1, "#ffd24a");
+  }
+  if (n === 3) {   // 종이 위 먹 붓 획과 물감 방울
+    for (let x = 0; x < w; x++) { const y = 18 + Math.round(6 * Math.sin(x * 0.06) + 2 * Math.sin(x * 0.19)), th = 3 + Math.round(2 * Math.sin(x * 0.11) + 1); R(x, y, 1, th, "#2a2418"); if (x % 9 === 0) R(x, y + th, 1, 1, "#2a2418"); }
+    for (const [x, y, c] of [[14, 8, "#c0503a"], [104, 30, "#3a78c0"], [24, 38, "#e0b040"], [108, 8, "#5aa060"]]) { R(x - 2, y - 1, 5, 3, c); R(x - 1, y - 2, 3, 5, c); }
+  }
+  const gr = n === 3 ? ["#d9c49a", "#c4ad80"] : n === 2 ? ["#1e1a3a", "#151230"] : ["#3a2416", "#2a1a10"];
+  R(0, 50, w, 14, gr[0]); for (let x = 0; x < w; x += 3) R(x + (x % 2), 52 + (x * 7) % 10, 2, 1, gr[1]);
+  // 땅에 꽂은 검
+  const M = ctx, sw = state.best ?? state.sword, col = COLORS[tierIndex(sw, ITEMS.sword)];
+  try { ctx = g; pxSword(80, 26, Math.PI / 2, 26, col); } finally { ctx = M; }
+  const key = state.char, v = PX_HERO_IMG[key];
+  if (v?.ok) { const sp = pxHeroImg(key, 0, false, false); g.drawImage(sp, Math.round(46 - sp.width / 2), 56 - sp.height); }
+  return cv;
+}
 function showEnding(n = 1) {
+  document.querySelector("#ending .px-end-art")?.remove();
+  if (PX()) document.querySelector("#ending .ending-card").prepend(pxEndingArt(n));
   if (n === 3) {
     $("ending-title").textContent = "세계를 이어 그리는 자";
     $("ending-text").innerHTML =
@@ -7460,6 +7496,11 @@ function drawAmbient(key, t) {
     const x = (((i * 137.5) % W + Math.sin(t * 0.6 + i * 1.7) * 22) % W + W) % W;
     const y = (((i * 71.3) % H + vy * t + Math.cos(t * 0.5 + i) * 10) % H + H) % H;
     const al = 0.25 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.5 + i * 2.3));
+    if (PX()) {   // 도트: 네모 조각 (빛나는 것은 바깥에 옅은 테두리) (v266)
+      const z = Math.max(2, Math.round(size) * 2), X = Math.round(x / 2) * 2 - z / 2, Y = Math.round(y / 2) * 2 - z / 2;
+      if (glow) { ctx.fillStyle = `rgba(${rgb},${al * 0.3})`; ctx.fillRect(X - 2, Y, z + 4, z); ctx.fillRect(X, Y - 2, z, z + 4); }
+      ctx.fillStyle = `rgba(${rgb},${al})`; ctx.fillRect(X, Y, z, z); continue;
+    }
     if (glow) { ctx.fillStyle = `rgba(${rgb},${al * 0.25})`; ctx.beginPath(); ctx.arc(x, y, size * 3.2, 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = `rgba(${rgb},${al})`;
     ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill();
@@ -12890,7 +12931,13 @@ Object.assign(DRAW, {
       ctx.save(); ctx.strokeStyle = `rgba(240,216,144,${m.swipe / 0.18})`; ctx.lineWidth = 6; ctx.lineCap = "round";
       ctx.beginPath(); ctx.arc(0, 0, CLONE_SLASH_R * 0.8, m.slashA - CLONE_SLASH_ARC, m.slashA + CLONE_SLASH_ARC); ctx.stroke(); ctx.restore();
     }
-    ctx.save(); ctx.globalAlpha = 0.85; drawCharacter(ctx, m.charKey || "adventurer", 0, 0, P_R, m.face, t, m.flash > 0); ctx.restore();
+    const ck = m.charKey || "adventurer";
+    ctx.save(); ctx.globalAlpha = 0.85;
+    if (PX() && (PX_HERO_IMG[ck]?.ok || ck === "adventurer" || PX_HERO[ck])) {   // 도트 화면: 분신도 도트 캐릭터로 (v266)
+      ctx.translate(-m.x, -m.y);
+      if (PX_HERO_IMG[ck]?.ok || ck !== "adventurer") pxHero(ck, m, t, m.flash > 0); else pxAdventurer(m, t, m.flash > 0);
+    } else drawCharacter(ctx, ck, 0, 0, P_R, m.face, t, m.flash > 0);
+    ctx.restore();
     ctx.strokeStyle = "rgba(42,36,24,.8)"; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, m.r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); },
 });
 for (const k of ["dFairy", "dreamRam", "nirvana", "arche", "aClone"]) UPRIGHT.add(k);
@@ -13065,6 +13112,39 @@ function w2Update(dt) {
   }
 }
 
+// 도트 화면: 장판·예고·시야 가림처럼 선과 그라데이션으로 그린 효과는 반 해상도 캔버스에 그려 2배로 키움 → 몹·바닥과 같은 2칸 도트 (v266)
+// 글자는 흐려지지 않게 본 캔버스(글자 캔버스)로 넘김
+const pxL = { cv: null, g: null, main: null };
+const PX_DITHER = (() => {   // [투명도 × 4×4 자리] → 5단계로 끊은 투명도
+  const BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16), T = new Uint8Array(4096);
+  for (let a = 0; a < 256; a++) for (let j = 0; j < 16; j++) { const v = a / 255 * 4, b = Math.floor(v); T[(a << 4) | j] = Math.min(4, b + (v - b > BY[j] ? 1 : 0)) * 63.75; }
+  return T; })();
+function pxLayer(fn) {
+  if (!PX()) return fn();
+  if (!pxL.cv) {
+    pxL.cv = document.createElement("canvas"); pxL.cv.width = W / 2; pxL.cv.height = H / 2;
+    const g = pxL.g = pxL.cv.getContext("2d", { willReadFrequently: true });
+    for (const f of ["fillText", "strokeText"]) g[f] = function (...a) {
+      const M = pxL.main, m = this.getTransform();
+      M.save(); M.setTransform(m.a * 2, m.b * 2, m.c * 2, m.d * 2, m.e * 2, m.f * 2);
+      for (const k of ["font", "textAlign", "textBaseline", "globalAlpha", "fillStyle", "strokeStyle", "lineWidth", "lineJoin"]) M[k] = this[k];
+      M[f](...a); M.restore();
+    };
+    for (const f of ["fill", "stroke", "fillRect", "strokeRect", "drawImage", "putImageData"]) { const o = g[f]; g[f] = function (...a) { pxL.n++; return o.apply(this, a); }; }   // 그린 게 없으면 건너뜀
+  }
+  const M = pxL.main = ctx, g = pxL.g, m = M.getTransform();
+  g.setTransform(1, 0, 0, 1, 0, 0); if (pxL.dirty) g.clearRect(0, 0, W / 2, H / 2);
+  pxL.n = 0;
+  g.setTransform(m.a / 2, m.b / 2, m.c / 2, m.d / 2, m.e / 2, m.f / 2);
+  ctx = g; g.save();
+  try { fn(); } finally { g.restore(); ctx = M; }
+  if (!(pxL.dirty = pxL.n > 0)) return;
+  // 투명도를 5단계로 끊고 4×4 바둑 무늬로 섞음 → 부드러운 그라데이션도 도트 무늬로
+  const id = g.getImageData(0, 0, W / 2, H / 2), d = id.data, T = PX_DITHER;
+  for (let y = 0, i = 3; y < H / 2; y++) { const row = (y & 3) << 2; for (let x = 0; x < W / 2; x++, i += 4) { const a = d[i]; if (a) d[i] = T[(a << 4) | row | (x & 3)]; } }
+  g.putImageData(id, 0, 0);
+  M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.imageSmoothingEnabled = false; M.drawImage(pxL.cv, 0, 0, M.canvas.width, M.canvas.height); M.restore();
+}
 function drawW2Under(r, t) {
   const w = r.w2;
   // 유사
@@ -13396,7 +13476,9 @@ function drawAtmosphere(r) {
     m.y -= m.v / 60; m.x += Math.sin(t * 0.8 + m.ph) * 0.25;
     if (m.y < -6) { m.y = H + 6; m.x = Math.random() * W; }
     const a = 0.25 + 0.25 * Math.sin(t * 2 + m.ph);
-    ctx.fillStyle = `rgba(${col},${a.toFixed(3)})`; ctx.beginPath(); ctx.arc(m.x, m.y, m.s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(${col},${a.toFixed(3)})`;
+    if (PX()) { const z = m.s > 1.5 ? 4 : 2; ctx.fillRect(Math.round(m.x / 2) * 2 - z / 2, Math.round(m.y / 2) * 2 - z / 2, z, z); }   // 도트: 네모 2칸·4칸 (v266)
+    else { ctx.beginPath(); ctx.arc(m.x, m.y, m.s, 0, Math.PI * 2); ctx.fill(); }
   }
   const g = ctx.createRadialGradient(p.x, p.y, 6, p.x, p.y, 120);   // 내 주변이 조금 밝게
   g.addColorStop(0, "rgba(255,240,210,.10)"); g.addColorStop(1, "rgba(255,240,210,0)");
@@ -13562,9 +13644,9 @@ function draw() {
     ctx.restore();
   }
 
-  drawW2Under(r, t);
+  pxLayer(() => drawW2Under(r, t));
   if (r.raid) drawRaidUnder(r, t);
-  drawW3(r, t);
+  pxLayer(() => drawW3(r, t));
   // 몹 (공중에 뜬 보스는 맨 위에 그림)
   for (const m of [...r.mobs].sort((a, b) => (a.lift || 0) - (b.lift || 0))) {
     drawMob(m, t);
@@ -13930,7 +14012,7 @@ function draw() {
   }
   // 떠다니는 것과 튀는 조각
   drawAmbient(z.key, t);
-  drawW2Over(r, t);
+  pxLayer(() => drawW2Over(r, t));
   if (z.key === "storm") {
     const ph = (t + 1.3) % 5.5;
     if (ph < 0.18) { ctx.fillStyle = `rgba(230,240,255,${0.28 * (1 - ph / 0.18)})`; ctx.fillRect(0, 0, W, H); }
