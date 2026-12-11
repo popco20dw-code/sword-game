@@ -1132,7 +1132,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v242";
+const GAME_VERSION = "v243";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1933,7 +1933,7 @@ function pxDragon(m, t, id, pal, o = {}) {
 function pxKnight(m, t, giant) {
   const st = giant ? (m.mode === "guard" ? "g" : m.mode === "sweepWind" ? "w" : m.mode === "sweepHit" ? "h" : m.mode === "aim" ? "a" : "") : (m.atk > 0 ? "h" : "");
   pxMob(m, t, giant ? "gkn" : "kn", [-1.3, -1.75, 2.2, 1.15], (k, fr) => {
-    const c = m.color, dk = pxMix(c, "#000000", .6), w = fr ? .1 : -.1, blade = "#e6e0d4";
+    const c = m.color, dk = pxMix(c, "#000000", .6), w = fr ? .1 : -.1, blade = (giant ? st === "w" || st === "a" : st === "h") ? (giant ? "#ff8a7a" : "#ff5f56") : "#e6e0d4";
     if (giant) k.p([[-.4, -.5], [-.95, .8], [-.15, .65]], "#6b1f24");
     if (st === "w") { k.l(-.25, -.3, -1.0, -1.5, blade, 2); k.l(-.45, -.2, -.05, -.45, "#8a6a20", 1); }
     k.b(-.38 + w, .3, .3, .6, dk, .08); k.b(.06 - w, .3, .3, .6, c, .08);
@@ -2022,7 +2022,7 @@ const PX_MOBS = {
     k.b(-.02, -.5, .38, .12, c, 0);
     k.d(.15, -.82, dk, 2); k.d(.17, -.8, "#ff8a7a");
     k.d(.4, -.6, dk);
-    if (atk) { k.l(.2, -.25, .55, -.25, c); k.l(.55, -.3, 1.5, -.3, "#cfc8b8", 1); k.l(.55, -.45, .55, -.12, "#8a6a20"); }
+    if (atk) { k.l(.2, -.25, .55, -.25, c); k.l(.55, -.3, 1.5, -.3, "#ff8a7a", 1); k.l(.55, -.45, .55, -.12, "#8a6a20"); }
     else { k.l(.2, -.3, .4, .05, c); k.l(.45, .05, .65, -1.0, "#cfc8b8", 1); k.l(.32, 0, .6, 0, "#8a6a20"); }
   }, { rate: 6, st: m.atk > 0 ? "h" : "" }),
   wraith: (m, t) => { ctx.globalAlpha *= m.ghost > 0 ? 0.18 : m.lunge > 0 ? 1 : 0.8;
@@ -2060,7 +2060,7 @@ const PX_MOBS = {
       k.e(0, -.86 + b, .56, .5, c);
       k.e(.1, -.8 + b, .32, .3, "#0a0610", 1);
       k.d(-.04, -.84 + b, "#ff8a9a", 2); k.d(.2, -.84 + b, "#ff8a9a", 2);
-      if (st === "w") { k.l(.1, .6, .9, -1.5, wood, 2); k.p([[.9, -1.5], [1.75, -1.05], [2.0, -.35], [1.55, -.9]], bone); }
+      if (st === "w") { k.l(.1, .6, .9, -1.5, wood, 2); k.p([[.9, -1.5], [1.75, -1.05], [2.0, -.35], [1.55, -.9]], "#ff8a9a"); }
       if (st === "h") { k.l(.4, -.4, 1.9, .3, wood, 2); k.p([[1.9, .3], [1.55, 1.05], [1.0, 1.1], [1.5, .75]], bone); }
       k.e(.6, -.1 + b, .13, .13, bone);
     }, { rate: 3, st }); },
@@ -2131,6 +2131,32 @@ const PX_MOBS = {
   }, { rate: 6, st: m.atk > 0 ? "h" : "" }),
 };
 Object.assign(PX_DRAW, PX_MOBS);
+// 공격 예고: 원래 몹 그림 안에 같이 그리던 빨간 범위·조준선·입 빛을 도트 몹에도 (몹 위치로 옮긴 상태, over=그림 위에 그릴 것)
+const pxCone = (m, reach) => { ctx.rotate(m.face || 0); windCone(m, reach); };
+const pxMouth = (m, t, glow, x = 2.15, y = -.72) => { const f = Math.cos(m.face || 0) < 0 ? -1 : 1, g = .5 + .5 * Math.sin(t * 30), q = m.r * 1.1;
+  blob(f * x * q, y * q, m.r * (.18 + .12 * g), m.r * (.18 + .12 * g), `rgba(${glow},${.6 + .4 * g})`); };
+const PX_BREATH = ["aim", "breathPrep", "breath", "frostPrep", "frost", "boltPrep", "boltBreath", "summon", "storm", "triCharge", "triFire"];
+const PX_TELE = {
+  knight: (m, t, over) => !over && pxCone(m, m.r + P_R + 28),
+  skeleton: (m, t, over) => !over && pxCone(m, m.r + P_R + 28),
+  drakonid: (m, t, over) => !over && pxCone(m, m.r + P_R + 28),
+  grunt: (m, t, over) => !over && pxCone(m, m.r + P_R + 28),
+  whelp: (m, t, over) => { if (over) { if (m.atk > 0) pxMouth(m, t, DRAGON_FIRE.glow, 2.15, -.72 * 1.3); return; }
+    const r = m.r; ctx.rotate(m.face || 0);
+    if (m.atk > 0) { ctx.fillStyle = "rgba(255,95,86,.2)"; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, WHELP_R, -WHELP_ARC, WHELP_ARC); ctx.closePath(); ctx.fill(); }
+    if (m.blast > 0) { const g = ctx.createRadialGradient(r, 0, 4, r, 0, WHELP_R);
+      g.addColorStop(0, "rgba(255,240,170,.9)"); g.addColorStop(0.5, "rgba(255,140,50,.6)"); g.addColorStop(1, "rgba(220,50,20,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(r, 0); ctx.arc(r, 0, WHELP_R, -WHELP_ARC, WHELP_ARC); ctx.closePath(); ctx.fill(); } },
+  hawk: (m, t, over) => { if (over || m.st !== "aim") return; const r = m.r; ctx.rotate(m.face || 0);
+    ctx.strokeStyle = "rgba(255,95,86,.55)"; ctx.lineWidth = r * 1.6; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(190, 0); ctx.stroke(); },
+  spark: (m, t, over) => over && m.shootCd < 0.4 && blob(0, 0, m.r * 1.5, m.r * 1.5, "rgba(255,240,140,.25)"),
+  giantKnight: (m, t, over) => { if (!over || m.mode !== "guard") return; ctx.rotate(m.face || 0);
+    ctx.strokeStyle = `rgba(192,208,255,${0.4 + 0.3 * Math.sin(t * 10)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, m.r * 1.25, -1.5, 1.5); ctx.stroke(); },
+  dragon: (m, t, over) => over && PX_BREATH.includes(m.mode) && pxMouth(m, t, DRAGON_FIRE.glow),
+  iceDragon: (m, t, over) => over && PX_BREATH.includes(m.mode) && pxMouth(m, t, DRAGON_ICE.glow),
+  thunderDragon: (m, t, over) => over && PX_BREATH.includes(m.mode) && pxMouth(m, t, DRAGON_THUNDER.glow),
+  kingDragon: (m, t, over) => over && PX_BREATH.includes(m.mode) && pxMouth(m, t, { breathPrep: DRAGON_FIRE, breath: DRAGON_FIRE, frostPrep: DRAGON_ICE, frost: DRAGON_ICE }[m.mode]?.glow || DRAGON_THUNDER.glow),
+};
 
 // ── 사냥터 바닥: 공통 틀 (흙 4단계 점 무늬) + 사냥터마다 소품 ──
 function pxGround(seed, T, deco) {
@@ -12297,7 +12323,10 @@ function drawMob(m, t) {
   }
   const lift = m.lift || 0;
   if (!lift && m.mode !== "blinkOut") blob(m.x, m.y + m.r * 0.85, m.r * 0.9, m.r * 0.3, "rgba(0,0,0,.28)");
-  if (PX() && PX_DRAW[m.kind]) PX_DRAW[m.kind](m, t);   // 도트 그림이 있는 몹 (v241)
+  if (PX() && PX_DRAW[m.kind]) {   // 도트 그림이 있는 몹 (v241). 공격 예고는 PX_TELE로 따로 (v243)
+    const tl = PX_TELE[m.kind], tele = over => { if (!tl) return; ctx.save(); ctx.translate(m.x, m.y - lift); tl(m, t, over); ctx.restore(); };
+    tele(false); PX_DRAW[m.kind](m, t); tele(true);
+  }
   else {
   ctx.translate(m.x, m.y - lift);
   if (lift) ctx.scale(1 + lift / 300, 1 + lift / 300);
