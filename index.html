@@ -1132,7 +1132,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v253";
+const GAME_VERSION = "v254";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -4992,8 +4992,14 @@ function drawCharacter(g, key, x, y, r, aim, t, hurt) {
 // 상점과 캐릭터 고르기에 쓰는 아이콘 (정면을 보는 모습, 한 번 그려서 저장)
 const charIconCache = {};
 function charIcon(key) {
-  const ck = (PX() ? "px:" : "") + key;
-  if (charIconCache[ck]) return charIconCache[ck];
+  const ck = (PX() ? "px:" : "") + key, gi = PX() && PX_HERO_IMG[key];
+  if (gi?.ok) {   // 도트 화면: GPT 캐릭터 그림의 앞모습 (v254)
+    if (charIconCache["gi:" + key]) return charIconCache["gi:" + key];
+    const S = Math.max(gi.w, gi.h), c = document.createElement("canvas"); c.width = c.height = S;
+    c.getContext("2d").drawImage(gi.img, 0, 0, gi.w, gi.h, Math.floor((S - gi.w) / 2), S - gi.h, gi.w, gi.h);
+    return (charIconCache["gi:" + key] = c.toDataURL());
+  }
+  if (charIconCache[ck] && !gi) return charIconCache[ck];
   const cv = document.createElement("canvas");
   cv.width = cv.height = 96;
   drawCharacter(cv.getContext("2d"), key, 48, 58, 22, Math.PI / 2, 0, false);
