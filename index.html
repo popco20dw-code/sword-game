@@ -1142,7 +1142,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v269";
+const GAME_VERSION = "v270";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -12709,7 +12709,8 @@ function drawArcheCine() {
     const rk = clamp((T - 1.35) / 1.2, 0, 1);
     if (rk < 1) { ctx.save(); ctx.strokeStyle = `rgba(240,216,144,${0.8 * (1 - rk)})`; ctx.lineWidth = 6 * (1 - rk) + 1; ctx.beginPath(); ctx.arc(x, y, 40 + rk * 300, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     ctx.save(); ctx.globalAlpha = Math.min(1, (T - 1.3) / 0.25); ctx.translate(x, y); ctx.scale(sc, sc);
-    DRAW.arche({ ...m, flash: 0, ghost: 0, act: 0 }, run.time);
+    if (PX() && PX_DRAW.arche) PX_DRAW.arche({ ...m, x: 0, y: 0, flash: 0, ghost: 0, act: 0 }, run.time);   // 도트 화면: 컷신도 도트 아르케 (v270)
+    else DRAW.arche({ ...m, flash: 0, ghost: 0, act: 0 }, run.time);
     ctx.restore();
   }
   // 위아래 검은 띠
