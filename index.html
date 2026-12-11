@@ -1132,7 +1132,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v251";
+const GAME_VERSION = "v252";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1771,7 +1771,7 @@ const PX_ADV = {
 };
 PX_ADV.pal.S = PX_ADV.pal.s;
 function pxAdventurer(p, t, hurt) {
-  const a = p.aim || 0, cx = Math.cos(a), cy = Math.sin(a);
+  const a = p.face ?? p.aim ?? 0, cx = Math.cos(a), cy = Math.sin(a);
   const dir = Math.abs(cx) > Math.abs(cy) * 1.1 ? "side" : cy > 0 ? "down" : "up", flip = dir === "side" && cx < 0;
   const moving = p._pxlx !== undefined && Math.hypot(p.x - p._pxlx, p.y - p._pxly) > 0.2;
   p._pxlx = p.x; p._pxly = p.y;
@@ -1856,7 +1856,7 @@ function pxHeroImg(key, i, flip, hurt) {
   pxSprCache.set(k, c); return c;
 }
 function pxHero(key, p, t, hurt) {
-  const H = PX_HERO[key], a = p.aim || 0, cx = Math.cos(a), cy = Math.sin(a);
+  const H = PX_HERO[key], a = p.face ?? p.aim ?? 0, cx = Math.cos(a), cy = Math.sin(a);
   const dir = Math.abs(cx) > Math.abs(cy) * 1.1 ? "side" : cy > 0 ? "down" : "up", flip = dir === "side" && cx < 0;
   const moving = p._pxlx !== undefined && Math.hypot(p.x - p._pxlx, p.y - p._pxly) > 0.2;
   p._pxlx = p.x; p._pxly = p.y;
@@ -7716,6 +7716,8 @@ function update(dt) {
   const mag = Math.hypot(dx, dy);
   if (mag > 1) { dx /= mag; dy /= mag; }
   if (mag > 0.1) p.dir = { x: dx / Math.max(mag, 1e-6), y: dy / Math.max(mag, 1e-6) };
+  // 바라보는 쪽 (v252): 움직이는 동안은 조이스틱·키 방향, 멈춰서 공격하면 그 적 쪽
+  if (mag > 0.1) p.face = Math.atan2(dy, dx); else if (p.swing > 0 || p.face === undefined) p.face = p.aim || 0;
   if (p.dash) {
     const d = p.dash;
     p.x = clamp(p.x + d.dx * 700 * dt, P_R, W - P_R);
@@ -13638,7 +13640,7 @@ function draw() {
   }
   if (PX() && r.charKey === "adventurer") pxAdventurer(p, t, p.hurt > 0);   // 도트 모험가 (v241)
   else if (PX() && PX_HERO[r.charKey]) pxHero(r.charKey, p, t, p.hurt > 0);   // 도트 캐릭터 (v250)
-  else drawCharacter(ctx, r.charKey, p.x, p.y, P_R, p.aim, t, p.hurt > 0);
+  else drawCharacter(ctx, r.charKey, p.x, p.y, P_R, p.face ?? p.aim, t, p.hurt > 0);
   }
   if (p.frozen > 0) {
     ctx.fillStyle = "rgba(170,225,255,.55)";
