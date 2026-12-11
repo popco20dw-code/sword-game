@@ -1132,7 +1132,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v245";
+const GAME_VERSION = "v246";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -2202,6 +2202,362 @@ const PX_TELE = {
   thunderDragon: (m, t, over) => over && PX_BREATH.includes(m.mode) && pxMouth(m, t, DRAGON_THUNDER.glow),
   kingDragon: () => {},
 };
+
+// ── 도트 그림 v246: 월드2 사냥터 9곳 (사막·수정 동굴·신전·늪·하늘 정원·시계탑·미궁·용암 심연·별의 균열) ──
+// 별을 삼킨 자(·진)는 고퀄 그림을 따로 받을 예정이라 아직 이전 그림 그대로
+function pxSideMan(k, fr, c, o) {   // 옆모습 사람형 공통: 다리 2장, 몸통, 머리
+  const dk = pxMix(c, "#000000", .6), w = fr ? .1 : -.1;
+  k.b(-.34 + w, .32, .28, .58, o.leg || dk, .06); k.b(.06 - w, .32, .28, .58, o.leg2 || pxMix(o.leg || dk, "#ffffff", .85), .06);
+  k.b(-.48, -.45, .96, .85, c, .2);
+}
+const PX_MOBS2 = {
+  scorpion: (m, t) => pxMob(m, t, "scp", [-2.1, -2.1, 2.1, 2.1], (k, fr) => {
+    const c = m.color, dk = pxMix(c, "#000000", .6), w = fr ? .14 : -.14;
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = -.25 + i * .35; k.l(x, s * .35, x - .25 + (i % 2 ? w : -w), s * 1.05, dk, 1); }
+    for (const s of [-1, 1]) { k.l(.6, s * .3, 1.05, s * .5, c, 2); k.e(1.3, s * .55, .36, .25, c); k.p([[1.5, s * .42], [1.9, s * (.48 - w * .3)], [1.55, s * .66]], dk); }
+    k.e(0, 0, .95, .6, c);
+    for (let i = 0; i < 3; i++) k.l(-.5 + i * .35, -.45, -.5 + i * .35, .45, pxMix(c, "#000000", .8));
+    k.e(-1.0, 0, .3, .26, c); k.e(-1.4, .08 + w * .4, .26, .22, c); k.e(-1.6, -.2 + w * .4, .22, .2, c); k.e(-1.4, -.45 + w * .3, .18, .16, c);
+    k.p([[-1.25, -.5 + w * .3], [-.95, -.7 + w * .3], [-1.2, -.35 + w * .3]], "#2a1a0a");
+    k.d(.62, -.2, "#16130f"); k.d(.62, .14, "#16130f");
+  }, { rot: true, rate: 10 }),
+  bandit: (m, t) => pxMob(m, t, "bdt", [-1.1, -1.4, 1.6, 1.1], (k, fr) => {
+    const c = m.color;
+    pxSideMan(k, fr, c, { leg: "#3a2a1a" });
+    k.p([[-.5, -.4], [-.95, .5], [-.35, .4]], pxMix(c, "#000000", .7));
+    k.e(.05, -.78, .42, .4, c);
+    k.b(.05, -.86, .42, .26, "#3a2a1a", .05);
+    k.d(.24, -.78, "#ffd24a"); k.d(.38, -.78, "#ffd24a");
+    k.l(-.3, -1.12, -.7, -.95, pxMix(c, "#000000", .7));
+    k.l(.45, .05, 1.2, .15, "#d8dce6"); k.l(.42, -.05, .42, .15, "#6a4a2a");
+  }, { rate: 6 }),
+  sandWorm: (m, t) => {
+    const under = m.mode === "under" || m.mode === "chargeWait" || m.mode === "charge", dig = m.mode === "dig";
+    pxMob(m, t, "wrm", [-1.5, -1.3, 1.5, 2.0], (k, fr) => {
+      const c = m.color;
+      if (under || dig) {   // 땅속: 모래 둔덕
+        k.e(0, .2, 1.15, .55, "#c9a26a");
+        k.e(-.2, .05, .6, .25, "#e8c98a");
+        for (let i = 0; i < 6; i++) { const a = i + fr * .5; k.d(Math.cos(a) * .9, .2 + Math.sin(a * 1.7) * .35, "#f3dca8"); }
+        if (dig) k.e(0, -.2, .55, .45, c);
+        return;
+      }
+      for (let i = 3; i >= 1; i--) k.e((fr ? .08 : -.08) * i, .45 * i, 1 - i * .12, .5, pxMix(c, "#000000", 1 - .1 * i));
+      k.e(0, 0, 1.0, .9, c);
+      for (let i = -2; i <= 2; i++) k.l(i * .32, -.85 + Math.abs(i) * .1, i * .36, -.6, pxMix(c, "#000000", .7));
+      k.e(0, -.05, .62, .55, "#3a1a10", 1);
+      k.e(0, .05, .4, .34, "#1a0806", 1);
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, b2 = a + .3;
+        k.p([[Math.cos(a) * .62, -.05 + Math.sin(a) * .55], [Math.cos(a + .15) * .36, -.05 + Math.sin(a + .15) * .3], [Math.cos(b2) * .62, -.05 + Math.sin(b2) * .55]], "#f3e2c0", 1); }
+      if (m.enraged) k.e(0, -.05, .22, .2, "#ff5028", 1);
+    }, { sym: true, rate: 4, st: (under ? "u" : dig ? "d" : "") + (m.enraged ? "e" : "") });
+  },
+  crystalBat: (m, t) => pxMob(m, t, "cbt", [-2.3, -1.3, 2.3, 1.1], (k, fr) => {
+    const c = m.color, wg = pxMix(c, "#000000", .7);
+    for (const s of [-1, 1]) { const ty = fr ? .1 : -1.1; k.p([[s * .4, -.1], [s * 2.1, ty], [s * 1.5, .4], [s * .5, .3]], wg); k.l(s * .45, -.05, s * 2.0, ty + .05, pxMix(c, "#ffffff", .7)); }
+    k.p([[0, -.9], [.62, 0], [0, .82], [-.62, 0]], c);
+    k.p([[0, -.9], [.62, 0], [0, 0]], pxMix(c, "#ffffff", .55), 1);
+    k.d(-.28, -.08, "#ff6bd8", 2); k.d(.14, -.08, "#ff6bd8", 2);
+  }, { sym: true, rate: 9 }),
+  crystalGolem: (m, t) => pxMob(m, t, "cgl", [-1.5, -1.65, 1.5, 1.0], (k, fr) => {
+    const c = m.color, arm = pxMix(c, "#000000", .62), sw = m.atk > 0 ? -.4 : fr ? .08 : -.08;
+    k.b(-1.32, -.3 + sw, .46, .92, arm, .15); k.b(.86, -.3 - (m.atk > 0 ? .4 : sw), .46, .92, arm, .15);
+    k.p([[-.85, .75], [-1.0, -.2], [-.3, -.95], [.4, -.9], [1.0, -.1], [.8, .8]], c);
+    k.p([[-.3, -.95], [.4, -.9], [0, -.2]], pxMix(c, "#ffffff", .6), 1);
+    k.l(-.5, .2, 0, -.2, pxMix(c, "#000000", .6)); k.l(0, -.2, .5, .3, pxMix(c, "#000000", .6));
+    for (const [x, h] of [[-.5, .7], [.1, 1.0], [.6, .6]]) k.p([[x - .13, -.8], [x, -.8 - h * .6], [x + .13, -.8]], "#e4ccff");
+    k.d(-.32, -.25, "#ff6bd8", 2); k.d(.18, -.25, "#ff6bd8", 2);
+  }, { sym: true, rate: 4, st: m.atk > 0 ? "a" : "" }),
+  jelly: (m, t) => { ctx.globalAlpha *= .9;
+    pxMob(m, t, "jly", [-1.4, -1.2, 1.4, 1.8], (k, fr) => {
+      const c = m.color, b = fr ? -.06 : .06;
+      for (let i = -2; i <= 2; i++) { const x = i * .3, sw = (fr ? 1 : -1) * (i % 2 ? .12 : -.12);
+        k.l(x, .2 + b, x + sw, .9 + b, "#7fc8e0"); k.l(x + sw, .9 + b, x * 1.15, 1.6 + b, "#5aa8c8"); }
+      k.p([[-1, .15 + b], [-.95, -.4 + b], [-.6, -.85 + b], [0, -1.0 + b], [.6, -.85 + b], [.95, -.4 + b], [1, .15 + b], [.5, .3 + b], [0, .2 + b], [-.5, .3 + b]], c);
+      k.e(-.35, -.5 + b, .2, .13, "#ffffff", 1);
+      k.d(-.3, -.1 + b, "#1a4a60"); k.d(.25, -.1 + b, "#1a4a60");
+      if (fr) { k.l(-.5, -.25 + b, -.05, .05 + b, "#fff3b0"); k.l(-.05, .05 + b, .4, -.3 + b, "#fff3b0"); }
+    }, { sym: true, rate: 3 }); },
+  merman: (m, t) => { const th = m.atk > 0;
+    pxMob(m, t, "mrm", [-1.4, -1.5, 2.6, 1.1], (k, fr) => {
+      const c = m.color;
+      k.p([[-.45, .1], [-1.2, -.2], [-1.0, .2], [-1.25, .6]], pxMix(c, "#000000", .7));
+      pxSideMan(k, fr, c, {});
+      for (let i = 0; i < 3; i++) k.l(-.3 + i * .25, -.35, -.3 + i * .25, .3, pxMix(c, "#ffffff", .8));
+      k.e(.1, -.78, .42, .38, c);
+      k.p([[-.25, -1.0], [-.05, -1.4], [.15, -1.05], [.25, -1.32], [.35, -.98]], pxMix(c, "#ffffff", .7));
+      k.d(.32, -.82, "#ffe066", 2);
+      k.l(.38, -.62, .55, -.6, pxMix(c, "#000000", .5));
+      const x0 = th ? .3 : -.1, x1 = th ? 2.2 : 1.7;
+      k.l(x0, -.05, x1, -.05, "#c9b27a");
+      k.p([[x1, -.22], [x1 + .38, -.05], [x1, .12]], "#e8eef5"); k.l(x1 - .05, -.25, x1 - .05, .15, "#e8eef5");
+    }, { rate: 6, st: th ? "h" : "" }); },
+  kraken: (m, t) => pxMob(m, t, "krk", [-2.2, -1.35, 2.2, 2.0], (k, fr) => {
+    const c = m.color, dk = pxMix(c, "#000000", .7);
+    for (let i = 0; i < 6; i++) { const a = Math.PI * (.12 + i * .152), sw = (fr ? .2 : -.2) * (i % 2 ? 1 : -1);
+      const p0 = [Math.cos(a) * .6, Math.sin(a) * .5 + .2], p1 = [Math.cos(a + sw) * 1.4, Math.sin(a + sw) * 1.2 + .25], p2 = [Math.cos(a - sw) * 1.95, Math.sin(a - sw) * 1.55 + .2];
+      k.l(p0[0], p0[1], p1[0], p1[1], dk, 4); k.l(p1[0], p1[1], p2[0], p2[1], dk, 3);
+      k.d(p2[0], p2[1], pxMix(c, "#ffffff", .7), 2); }
+    k.e(0, -.1, 1.05, 1.15, c);
+    for (let i = 0; i < 5; i++) k.e(-.5 + i * .25, -.7 + (i % 2) * .15, .08, .08, pxMix(c, "#ffffff", .6), 1);
+    for (const s of [-1, 1]) { k.e(s * .42, .08, .27, .2, "#ffe066"); k.b(s * .42 - .05, -.08, .1, .34, "#1a1006", 0, 1); }
+    k.l(-.25, .55, .25, .55, "#1a2a30");
+  }, { sym: true, rate: 3 }),
+  sporeShroom: (m, t) => { const pf = m.puff > 0;
+    pxMob(m, t, "spr", [-1.35, -1.35, 1.35, 1.0], (k, fr) => {
+      const c = m.color, s = pf ? 1.15 : fr ? 1.03 : 1;
+      k.b(-.35, -.1, .7, .9, "#e8e0c8", .2);
+      k.p([[-1.0 * s, -.08], [-.92 * s, -.55 * s], [-.55 * s, -.95 * s], [0, -1.1 * s], [.55 * s, -.95 * s], [.92 * s, -.55 * s], [1.0 * s, -.08], [0, .15]], c);
+      for (let i = 0; i < 4; i++) k.e((-.55 + i * .37) * s, (-.55 + (i % 2) * .2) * s, .13, .1, "#ffffff", 1);
+      k.d(-.2, .25, "#16130f", 2); k.d(.08, .25, "#16130f", 2);
+      if (pf) for (let i = 0; i < 6; i++) k.d(Math.cos(i) * 1.2, -.3 + Math.sin(i * 2) * .5, "#d8a8ff");
+    }, { sym: true, rate: 4, st: pf ? "p" : "" }); },
+  leech: (m, t) => pxMob(m, t, "lch", [-2.3, -1.3, 1.5, 1.3], (k, fr) => {
+    const c = m.color;
+    for (let i = 3; i >= 0; i--) k.e(-i * .55, Math.sin(i * 1.3 + fr * 1.6) * .22, .75 - i * .12, .55 - i * .08, pxMix(c, "#000000", 1 - i * .08));
+    k.e(.2, 0, .8, .6, c);
+    for (let i = 0; i < 3; i++) k.d(-.3 + i * .3, -.25 + (i % 2) * .4, pxMix(c, "#ffffff", .7));
+    k.e(.85, 0, .3, .3, "#8a2a2a", 1);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; k.d(.85 + Math.cos(a) * .2, Math.sin(a) * .2, "#f3e2c0"); }
+  }, { rot: true, rate: 8 }),
+  mushKing: (m, t) => pxMob(m, t, "msk", [-1.4, -1.7, 1.4, 1.1], (k, fr) => {
+    const c = m.color;
+    k.b(-.45, -.1, .9, 1.05, "#efe6cf", .25);
+    k.d(-.2, .3, "#16130f", 2); k.d(.1, .3, "#16130f", 2);
+    k.l(-.15, .6, .15, .6, "#8a5a3a");
+    k.p([[-1.15, -.05], [-1.05, -.6], [-.65, -1.05], [0, -1.2], [.65, -1.05], [1.05, -.6], [1.15, -.05], [0, .25]], c);
+    for (let i = 0; i < 6; i++) k.e(-.8 + i * .32, -.6 + (i % 2) * .25, .13, .11, "#ffffff", 1);
+    k.map(["y..y..y", "y.yYy.y", "yyyyyyy", "yRyByRy", "ooooooo"], { y: "#ffd24a", Y: "#fff3a0", o: "#c7861d", R: "#ff5f56", B: "#5aa8ff" }, -3.5 / k.Q, -1.2 - 5 / k.Q);
+  }, { sym: true, rate: 3 }),
+  windSprite: (m, t) => { ctx.globalAlpha *= .9;
+    pxMob(m, t, "wsp", [-1.5, -1.5, 1.5, 1.5], (k, fr) => {
+      for (let j = 0; j < 3; j++) { const R2 = .65 + j * .32, a0 = fr * 1.2 + j * 2.1;
+        for (let s = 0; s < 8; s++) { const a = a0 + s * .4; k.d(Math.cos(a) * R2, Math.sin(a) * R2, j ? "#e8f6ff" : "#ffffff"); } }
+      k.e(0, 0, .55, .55, m.color);
+      k.d(-.25, -.1, "#2a5a80", 2); k.d(.1, -.1, "#2a5a80", 2);
+    }, { sym: true, rate: 8 }); },
+  gryphling: (m, t) => pxMob(m, t, "gry", [-2.0, -2.0, 2.0, 2.0], (k, fr) => {
+    const c = m.color, wg = "#f3e8d0", f = fr ? .3 : 0;
+    for (const s of [-1, 1]) { const q = [[0, s * .3], [-.6, s * (1.7 - f)], [-1.1, s * (1.2 - f * .5)], [-.7, s * .4]]; k.p(q, wg); k.l(-.1, s * .35, -.6, s * (1.6 - f), pxMix(wg, "#000000", .7)); }
+    k.p([[-1.0, 0], [-1.5, -.2], [-1.45, .2]], pxMix(c, "#000000", .7));
+    k.e(-.2, 0, .95, .6, c);
+    k.e(.7, 0, .45, .42, wg);
+    k.p([[1.05, -.12], [1.5, 0], [1.05, .12]], "#ffc040");
+    k.d(.8, -.2, "#16130f"); k.d(.8, .12, "#16130f");
+  }, { rot: true, rate: 9 }),
+  griffon: (m, t) => pxMob(m, t, "grf", [-2.6, -2.6, 2.6, 2.6], (k, fr) => {
+    const c = m.color, wg = "#f3e8d0", f = fr ? .35 : 0;
+    for (const s of [-1, 1]) {
+      k.p([[.1, s * .4], [-.5, s * (2.05 - f)], [-1.3, s * (1.75 - f * .6)], [-1.0, s * .5]], wg);
+      for (let i = 0; i < 3; i++) k.p([[-.5 - i * .25, s * (1.5 - f * .8)], [-.7 - i * .25, s * (2.15 - f)], [-.85 - i * .25, s * (1.5 - f * .8)]], "#ffffff");
+      k.l(0, s * .45, -.5, s * (1.95 - f), pxMix(wg, "#000000", .7));
+    }
+    k.e(-.6, 0, .7, .55, pxMix(c, "#000000", .85));
+    k.p([[-1.1, 0], [-1.85, -.25], [-1.75, .25]], pxMix(c, "#000000", .7)); k.e(-1.85, 0, .14, .14, pxMix(c, "#000000", .55));
+    for (const s of [-1, 1]) k.e(.35, s * .62, .2, .14, pxMix(c, "#000000", .75));
+    k.e(0, 0, 1.0, .65, c);
+    k.e(.8, 0, .5, .45, "#ffffff");
+    k.p([[1.2, -.15], [1.75, 0], [1.2, .15]], "#ffc040");
+    k.d(.95, -.22, "#16130f", 2); k.d(.95, .12, "#16130f", 2);
+  }, { rot: true, rate: m.mode === "gale" ? 18 : 7 }),
+  clockSoldier: (m, t) => { const th = m.thrust > 0;
+    pxMob(m, t, "cks", [-1.6, -1.45, 2.4, 1.1], (k, fr) => {
+      const c = m.color, key = "#e0c070";
+      if (fr) { k.b(-.95, -.55, .14, .7, key, 0); k.b(-1.15, -.55, .54, .14, key, 0); } else { k.b(-1.3, -.25, .7, .14, key, 0); k.b(-1.3, -.45, .14, .54, key, 0); }
+      pxSideMan(k, fr, c, { leg: "#5a4a2a" });
+      k.e(0, -.05, .32, .32, pxMix(c, "#000000", .7)); k.e(0, -.05, .2, .2, c);
+      k.e(.05, -.78, .4, .38, c);
+      k.b(-.35, -1.1, .8, .12, pxMix(c, "#000000", .6), 0, 1);
+      k.d(.22, -.8, "#7dffb2"); k.d(.36, -.8, "#7dffb2");
+      const x1 = th ? 2.1 : 1.6; k.l(.3, .05, x1, .05, "#c9ccd2"); k.p([[x1, -.08], [x1 + .25, .05], [x1, .18]], "#e8eef5");
+    }, { rate: m.combo > 0 ? 12 : 4, st: th ? "h" : "" }); },
+  turret: (m, t) => { const ch = m.charge > 0;
+    pxMob(m, t, "trt", [-1.4, -1.4, 1.9, 1.4], (k, fr) => {
+      const c = m.color;
+      k.e(0, 0, 1.0, 1.0, pxMix(c, "#000000", .7));
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; k.d(Math.cos(a) * .85, Math.sin(a) * .85, "#4a4038"); }
+      k.e(0, 0, .72, .72, c);
+      k.b(0, -.18, 1.35, .36, ch ? "#ff8a3d" : "#4a4038", 0);
+      k.b(1.15, -.24, .2, .48, ch ? "#ffb347" : "#2a2420", 0, 1);
+      k.e(0, 0, .25, .25, "#e0c070");
+      if (ch) k.e(1.5, 0, fr ? .3 : .22, fr ? .3 : .22, "#ffd24a", 1);
+    }, { rot: true, rate: ch ? 16 : 2, st: ch ? "c" : "" }); },
+  timeKnight: (m, t) => { const hs = Math.floor(t * 2 / (Math.PI / 6)) % 12;
+    pxMob(m, t, "tkn", [-1.35, -1.35, 1.6, 1.35], (k, fr) => {
+      const c = m.color, gold = "#e0c070";
+      k.e(0, 0, 1.25, 1.25, "#3c301e");
+      for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; k.d(Math.cos(a) * 1.2, Math.sin(a) * 1.2, gold); }
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; k.l(Math.cos(a) * 1.0, Math.sin(a) * 1.0, Math.cos(a) * 1.12, Math.sin(a) * 1.12, i % 3 ? "#a08848" : "#fff3a0"); }
+      const ha = hs / 12 * Math.PI * 2 - Math.PI / 2; k.l(0, 0, Math.cos(ha) * 1.0, Math.sin(ha) * 1.0, "#fff3a0");
+      k.l(0, 0, .2, -.65, gold, 2);
+      k.e(0, .15, .6, .7, c);
+      k.e(0, -.45, .38, .4, pxMix(c, "#000000", .75));
+      k.b(-.25, -.52, .5, .08, "#16130f", 0, 1);
+      k.l(.5, .4, 1.3, -.6, "#e8eef5", 2); k.l(.38, .28, .62, .52, "#8a6a20");
+    }, { sym: true, rate: 3, st: "" + hs }); },
+  assassin: (m, t) => { ctx.globalAlpha *= m.seen ? 1 : 0.18 + 0.08 * Math.sin(t * 5 + m.phase);
+    pxMob(m, t, "asn", [-1.1, -1.4, 1.7, 1.1], (k, fr) => {
+      const c = m.color;
+      k.p([[-.45, -.45], [-1.0, .5 + (fr ? .1 : 0)], [-.4, .42]], pxMix(c, "#000000", .7));
+      pxSideMan(k, fr, c, {});
+      k.e(.05, -.78, .42, .4, c);
+      k.b(.15, -.84, .32, .1, "#16130f", 0, 1); k.d(.3, -.84, "#ff5f8a"); k.d(.42, -.84, "#ff5f8a");
+      k.l(-.3, -1.05, -.75, -1.15 + (fr ? .1 : 0), pxMix(c, "#ffffff", .8));
+      k.l(.45, .1, 1.35, .22, "#d8dce6"); k.l(.42, 0, .42, .22, "#2a2433");
+    }, { rate: 8 }); },
+  specter: (m, t) => { ctx.globalAlpha *= .85;
+    pxMob(m, t, "spc", [-1.2, -1.35, 1.35, 1.1], (k, fr) => {
+      const c = m.color, b = fr ? -.06 : .06, z = fr ? .3 : 0;
+      k.p([[-1, -.2 + b], [-.9, -.8 + b], [0, -1.2 + b], [.9, -.8 + b], [1, -.2 + b], [1, .9 + b - z], [.5, .6 + b + z * .5], [0, .9 + b - z], [-.5, .6 + b + z * .5], [-1, .9 + b - z]], c);
+      k.e(-.3, -.25 + b, .15, .2, "#1a1626", 1); k.e(.3, -.25 + b, .15, .2, "#1a1626", 1);
+      k.l(.85, -.1 + b, .9, .05 + b, "#5a4a3a");
+      k.e(.9, .25 + b, .2, .24, "#a08cff"); k.d(.88, .2 + b, "#ffffff");
+    }, { rate: 3 }); },
+  shadowTwin: (m, t) => { const dn = m.mode === "downed"; if (dn) ctx.globalAlpha *= .35;
+    pxMob(dn ? { ...m, face: Math.PI / 2 } : m, t, "stw", [-1.4, -1.4, 1.4, 1.4], (k, fr) => {
+      const c = m.color, sd = m.side ? 1 : -1, b = fr ? -.04 : .04;
+      k.p([[-.9, 1.0], [-.6, -.3 + b], [.6, -.3 + b], [.9, 1.0], [.45, .85], [0, 1.0], [-.45, .85]], pxMix(c, "#000000", .7));
+      k.e(0, -.55 + b, .5, .5, c);
+      k.p(sd > 0 ? [[0, -.95 + b], [.42, -.75 + b], [.42, -.3 + b], [0, -.15 + b]] : [[0, -.95 + b], [-.42, -.75 + b], [-.42, -.3 + b], [0, -.15 + b]], "#f3ecff");
+      k.d(sd * .18 - .05, -.62 + b, "#1a1626", 2);
+      k.l(sd * .05, -.4 + b, sd * .3, -.35 + b, "#1a1626");
+    }, { sym: true, rot: dn, rate: 3, st: (m.side ? "r" : "l") + (dn ? "d" : "") }); },
+  lavaSprite: (m, t) => pxMob(m, t, "lvs", [-1.2, -1.75, 1.2, 1.1], (k, fr) => {
+    const c = m.color;
+    for (let i = 0; i < 3; i++) { const h = 1.3 + ((i + fr) % 2 ? .3 : -.05); k.p([[-.65 + i * .6, -.2], [-.35 + i * .6, -h], [-.05 + i * .6, -.2]], "#ffb03d"); }
+    k.e(0, 0, 1.0, .9, c);
+    k.e(0, .12, .55, .45, "#ffd24a");
+    k.d(-.3, -.15, "#3a1206", 2); k.d(.15, -.15, "#3a1206", 2);
+  }, { sym: true, rate: 9 }),
+  obsidian: (m, t) => { const raise = m.atk > 0, open = m.open > 0;
+    pxMob(m, t, "obs", [-1.3, -1.35, 1.8, 1.1], (k, fr) => {
+      const c = m.color, sp = "#4a4458";
+      k.p([[-.8, -.6], [-.3, -1.15], [.1, -.6]], sp); k.p([[.1, -.6], [.5, -1.25], [.85, -.5]], sp);
+      k.e(0, 0, 1.0, .9, c);
+      k.l(-.5, -.1, 0, .25, open ? "#ffd24a" : "#ff6e28"); k.l(0, .25, .45, -.05, open ? "#ffd24a" : "#ff6e28");
+      k.d(-.25, -.4, open ? "#ffd24a" : "#ff6e28", 2); k.d(.2, -.4, open ? "#ffd24a" : "#ff6e28", 2);
+      k.b(.7, -.2 - (raise ? .6 : 0), .9, .4, "#6a6070", .05);
+    }, { rate: 3, st: (raise ? "a" : "") + (open ? "o" : "") }); },
+  colossus: (m, t) => pxMob(m, t, "cls", [-1.6, -1.6, 1.6, 1.15], (k, fr) => {
+    const c = m.color, sh = pxMix(c, "#000000", .8);
+    k.e(-1.0, .1 + (fr ? .05 : 0), .42, .52, sh); k.e(1.0, .1 - (fr ? .05 : 0), .42, .52, sh);
+    k.e(0, 0, 1.0, .95, c);
+    for (const [x1, y1, x2, y2] of [[-.6, -.4, -.1, .2], [.1, -.6, .5, .1], [-.3, .4, .3, .6], [-.95, 0, -1.15, .4], [.9, -.1, 1.1, .35]]) k.l(x1, y1, x2, y2, "#ffb03d", 2);
+    k.e(0, -.55, .45, .35, pxMix(c, "#000000", .7));
+    k.d(-.25, -.6, "#ffd24a", 2); k.d(.12, -.6, "#ffd24a", 2);
+    for (let i = 0; i < 3; i++) k.p([[-.3 + i * .3, -.85], [-.2 + i * .3, -1.3 + ((i + fr) % 2 ? .12 : 0)], [-.1 + i * .3, -.85]], "#ff8a3d");
+  }, { sym: true, rate: 6 }),
+  voidTentacle: (m, t) => { const sw0 = m.swing > 0;
+    pxMob(m, t, "vtn", [-1.3, -1.8, 1.3, 1.1], (k, fr) => {
+      const c = m.color, sw = sw0 ? (fr ? .6 : -.6) : fr ? .2 : -.2;
+      k.e(0, .5, 1.1, .5, "#1a1028", 1); k.e(0, .5, .8, .32, "#08060f", 1);
+      for (let i = 2; i >= 0; i--) { const mx = Math.sin(sw + i) * .7, ex = Math.sin(sw * 2 + i) * .8, ey = -(1.3 + i * .2), th = Math.max(1, Math.round(k.Q * (.5 - i * .12)));
+        k.l(0, .4, mx, -.4, i ? pxMix(c, "#000000", .75) : c, th); k.l(mx, -.4, ex, ey, i ? pxMix(c, "#000000", .75) : c, Math.max(1, th - 1)); }
+      k.e(0, -.2, .18, .18, "#ff9fe0", 1);
+    }, { sym: true, rate: sw0 ? 12 : 3, st: sw0 ? "s" : "" }); },
+  starSentinel: (m, t) => pxMob({ ...m, face: (m.face || 0) + t }, t, "sts", [-1.2, -1.2, 1.2, 1.2], (k, fr) => {
+    k.p([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => [Math.cos(i * .628) * (i % 2 ? .45 : 1), Math.sin(i * .628) * (i % 2 ? .45 : 1)]), m.color);
+    k.e(0, 0, .3, .3, "#3a2a6a", 1); k.d(.02, -.05, "#ffffff", 2);
+  }, { rot: true, rate: 1 }),
+};
+PX_MOBS2.qclone = (m, t) => { ctx.globalAlpha *= 0.6 + 0.2 * Math.sin(t * 6); PX_MOBS2.crystalQueen(m, t); };
+PX_MOBS2.crystalQueen = (m, t) => {
+  pxMob(m, t, "cqn", [-1.25, -1.6, 1.25, 1.2], (k, fr) => {
+    const c = m.color;
+    k.p([[-1.1, 1.1], [-.5, -.2], [.5, -.2], [1.1, 1.1]], pxMix(c, "#000000", .75));
+    k.p([[-.6, 1.1], [0, -.1], [.6, 1.1]], c);
+    k.l(-.85, .9, -.35, .1, pxMix(c, "#ffffff", .6)); k.l(.85, .9, .35, .1, pxMix(c, "#000000", .55));
+    k.e(0, -.55, .45, .5, "#f1e4ff");
+    k.d(-.2, -.6, "#7a3fd0", 2); k.d(.1, -.6, "#7a3fd0", 2);
+    for (let i = -2; i <= 2; i++) k.p([[i * .17 - .08, -.95], [i * .17, -1.25 - (i === 0 ? .25 : 0)], [i * .17 + .08, -.95]], "#e4ccff");
+  }, { sym: true, rate: 2 });
+  // 둘레를 도는 수정 조각 (따로 찍어서 부드럽게 돈다)
+  const sh = pxSpr("cqshard", 3, 5, (g, put) => { [[1, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [1, 3], [1, 4]].forEach(([x, y]) => put(x, y, y < 2 ? "#ffffff" : "#e4ccff")); });
+  for (let i = 0; i < 4; i++) { const a = t * 1.5 + i * Math.PI / 2; pxBlit(sh, m.x + Math.cos(a) * m.r * 1.5, m.y - (m.lift || 0) + Math.sin(a) * m.r * .6 - m.r * .2); }
+};
+Object.assign(PX_DRAW, PX_MOBS2);
+Object.assign(PX_TELE, {
+  turret: (m, t, over) => over && m.charge > 0 && (ctx.rotate(m.face || 0), blob(m.r * 1.6, 0, m.r * .3 + Math.sin(t * 40) * 2, m.r * .3, "rgba(255,200,90,.6)")),
+  mushKing: (m, t, over) => { if (over || !m.enraged) return; ctx.fillStyle = "rgba(155,224,90,.25)"; ctx.beginPath(); ctx.arc(0, 0, m.r * 1.4 + Math.sin(t * 6) * 3, 0, Math.PI * 2); ctx.fill(); },
+  kraken: (m, t, over) => { if (!over || m.mode !== "whirl") return; ctx.strokeStyle = "rgba(150,230,240,.5)"; ctx.lineWidth = 3;
+    for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.arc(0, 0, m.r * (1.2 + k * .5 + (t * 2 % .5)), 0, Math.PI * 2); ctx.stroke(); } },
+  obsidian: (m, t, over) => { if (!over || m.open > 0) return; ctx.strokeStyle = "rgba(180,180,200,.35)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, m.r * 1.15, 0, Math.PI * 2); ctx.stroke(); },
+});
+
+// ── 월드2 바닥 ──
+Object.assign(PX_FLOOR, {
+  desert: () => pxGround(2111, ["#5a4a34", "#66553c", "#726044", "#4a3c2a"], ({ put, R, lump, crack, edges, rnd, w }) => {
+    for (let i = 0; i < 26; i++) { const [x, y] = rnd(); for (let s = 0; s < 14; s++) put(x + s, y + Math.round(Math.sin((x + s) * .35) * 1.5), "#7e6a4a"); }   // 모래 물결
+    for (let i = 0; i < 140; i++) { const [x, y] = rnd(); put(x, y, R() < .5 ? "#8a7552" : "#3e3222"); }
+    for (let i = 0; i < 10; i++) { const [x, y] = rnd(); for (let s = 0; s < 5; s++) put(x + s, y + (s % 2), "#d8cfc0"); put(x, y - 1, "#d8cfc0"); put(x + 4, y + 2, "#d8cfc0"); }
+    for (let i = 0; i < 6; i++) { const [x, y] = rnd(); lump(x, y, 2 + R() * 2, ["#9a8a6a", "#7a6a4e", "#5e4e38", "#3a2e20"]); }
+    for (let i = 0; i < 4; i++) { const [x, y] = rnd();   // 마른 선인장
+      for (let j = 0; j < 7; j++) { put(x, y - j, "#6a7a3a"); put(x + 1, y - j, "#4a5a2a"); }
+      for (let j = 0; j < 3; j++) { put(x - 2, y - 3 - j, "#6a7a3a"); put(x + 3, y - 4 - j, "#4a5a2a"); } put(x - 1, y - 3, "#6a7a3a"); put(x + 2, y - 4, "#4a5a2a"); }
+    edges((x, y) => lump(x, y, 6 + R() * 3, ["#9a8460", "#806c4c", "#64523a", "#3e3222"]));
+  }),
+  crystal: () => pxGround(2311, ["#241d3a", "#2c2446", "#352c52", "#1b162c"], ({ put, R, lump, crack, edges, rnd }) => {
+    for (let i = 0; i < 18; i++) { const [x, y] = rnd(); crack(x, y, 8 + R() * 10, "#140f22"); }
+    const cl = (x, y, s) => { for (const [dx, hh] of [[-2, 3 * s], [0, 5 * s], [2, 3.5 * s], [-4, 2 * s]]) for (let j = 0; j < hh; j++) {
+      put(x + dx, y - j, j >= hh - 1 ? "#ffffff" : "#c7a8ff"); put(x + dx + 1, y - j, j >= hh - 1 ? null : "#7a5ac0"); } };
+    for (let i = 0; i < 14; i++) { const [x, y] = rnd(); cl(x, y, 1); }
+    for (let i = 0; i < 70; i++) { const [x, y] = rnd(); put(x, y, R() < .4 ? "#d6a8ff" : "#120e1e"); }
+    edges((x, y) => { lump(x, y, 6 + R() * 3, ["#5a4e7a", "#463c64", "#342c4e", "#1e1830"]); if (R() < .5) cl(x + 2, y - 3, 1.3); });
+  }),
+  temple: () => pxGround(2503, ["#1c3236", "#223a3e", "#284448", "#162a2e"], ({ put, R, lump, edges, rnd, w, h }) => {
+    for (let y = 0; y < h; y += 16) for (let x = (y / 16 % 2) * 8; x < w; x += 16) {   // 갈라진 돌바닥
+      for (let s = 0; s < 16; s++) { if (R() < .85) put(x + s, y, "#122226"); if (R() < .85) put(x, y + s, "#122226"); }
+      if (R() < .3) for (let s = 0; s < 6; s++) put(x + 4 + s, y + 5 + (s >> 1), "#122226"); }
+    for (let i = 0; i < 90; i++) { const [x, y] = rnd(); put(x, y, ["#3e6a5a", "#2e5a4a", "#4a7a6a"][i % 3]); }   // 이끼
+    for (let i = 0; i < 12; i++) { const [x, y] = rnd(); for (let s = 0; s < 3; s++) put(x + s, y, "#e6d8c0"); put(x + 1, y - 1, "#f3a0b8"); }   // 조개
+    edges((x, y) => lump(x, y, 6 + R() * 3, ["#5a7a7a", "#46666a", "#324e52", "#1a2e30"]));
+  }),
+  swamp: () => pxGround(2701, ["#232c18", "#2a341c", "#323e22", "#1c2414"], ({ put, R, lump, crack, edges, rnd }) => {
+    for (let i = 0; i < 160; i++) { const [x, y] = rnd(); put(x, y, ["#3e4e24", "#4a5a2a", "#1a2010"][i % 3]); }
+    for (let i = 0; i < 16; i++) { const [x, y] = rnd(), cap = i % 2 ? "#b86bd6" : "#c0504a";
+      put(x, y, "#e6d8c0"); put(x, y - 1, "#e6d8c0"); for (let d = -2; d <= 2; d++) put(x + d, y - 2, cap); for (let d = -1; d <= 1; d++) put(x + d, y - 3, cap); put(x - 1, y - 3, "#ffffff"); }
+    for (let i = 0; i < 10; i++) { const [x, y] = rnd(); for (let j = 0; j < 4; j++) put(x + (j % 2), y - j, "#5a6a2a"); }   // 갈대
+    edges((x, y) => lump(x, y, 6 + R() * 3, ["#4a5a2e", "#3a4824", "#2a361a", "#141a0c"]));
+  }),
+  sky: () => pxGround(2903, ["#4a7a4a", "#548652", "#5e925a", "#426e42"], ({ put, R, lump, edges, rnd, w, h }) => {
+    for (let i = 0; i < 6; i++) { const [x, y] = rnd(); for (let s = 0; s < 5; s++) { const sx = x + s * 4, sy = y + Math.round(Math.sin(s) * 2);   // 디딤돌
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (a * a + b * b < 2) put(sx + a, sy + b, a < 0 || b < 0 ? "#d8d8d0" : "#a8a8a0"); } }
+    for (let i = 0; i < 40; i++) { const [x, y] = rnd(), col = ["#ffffff", "#fff3a0", "#bfe8ff", "#ff9ac8"][i % 4];
+      for (const [a, b] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) put(x + a, y + b, col); put(x, y, "#f2b632"); }
+    for (let i = 0; i < 140; i++) { const x = R() * w | 0, y = R() * h | 0; put(x, y, "#3a6a3a"); put(x, y - 1, "#7ac05a"); }
+    edges((x, y) => lump(x, y, 6 + R() * 3, ["#ffffff", "#e6f2fa", "#c8dcec", "#9ab4cc"], "#5a7a9a"));   // 가장자리 구름
+  }),
+  clock: () => pxGround(3109, ["#3a2e1e", "#433524", "#4c3c28", "#30261a"], ({ put, R, lump, edges, rnd, w, h }) => {
+    for (let y = 0; y < h; y += 10) for (let x = 0; x < w; x++) put(x, y, "#261e12");   // 마룻바닥
+    for (let y = 0; y < h; y += 10) for (let x = (y / 10 % 2) * 20 + R() * 8 | 0; x < w; x += 40) for (let s = 1; s < 10; s++) put(x, y + s, "#261e12");
+    const gear = (gx, gy, r0) => { for (let y = -r0 - 2; y <= r0 + 2; y++) for (let x = -r0 - 2; x <= r0 + 2; x++) {
+      const d = Math.hypot(x, y), a = Math.atan2(y, x), tooth = Math.cos(a * 8) > .3 ? 2 : 0;
+      if (d <= r0 + tooth && d > r0 * .35) put(gx + x, gy + y, d > r0 ? "#8a6a3a" : (x + y < 0 ? "#b08a4a" : "#7a5a2a")); } };
+    for (let i = 0; i < 40; i++) { const [x, y] = rnd(); put(x, y, "#c9a25a"); put(x + 1, y + 1, "#5a4428"); }   // 못
+    edges((x, y) => gear(x, y, 6), 12);
+  }),
+  shadow: () => pxGround(3301, ["#1a1622", "#201a2a", "#262032", "#14111a"], ({ put, R, edges, rnd, w, h, lump }) => {
+    for (let y = 0; y < h; y += 12) for (let x = 0; x < w; x += 12) {   // 미궁 타일
+      for (let s = 0; s < 12; s++) { put(x + s, y, "#100d16"); put(x, y + s, "#100d16"); }
+      if (R() < .12) for (let a = 2; a < 11; a++) for (let b = 2; b < 11; b++) if (pxBay(a, b) < .3) put(x + a, y + b, "#2e2640"); }
+    for (let i = 0; i < 40; i++) { const [x, y] = rnd(); put(x, y, "#6a5aa0"); }
+    for (let i = 0; i < 8; i++) { const [x, y] = rnd(); for (let j = 0; j < 4; j++) put(x, y - j, "#3a3450"); put(x - 1, y - 4, "#9fb0d8"); put(x, y - 5, "#e6eaff"); }   // 꺼진 촛대
+    edges((x, y) => lump(x, y, 6 + R() * 3, ["#3a3450", "#2c2840", "#201c30", "#0c0a12"]));
+  }),
+  abyss: () => pxGround(3511, ["#24120c", "#2c160e", "#341a10", "#1c0e08"], ({ put, R, lump, crack, edges, rnd }) => {
+    for (let i = 0; i < 18; i++) { const [x, y] = rnd(); crack(x, y, 12 + R() * 12, "#ff7a3d", "#8a2a10"); }
+    for (let i = 0; i < 10; i++) { const [x, y] = rnd(); lump(x, y, 2 + R() * 3, ["#4a4058", "#2a2430", "#1a161e", "#0c0a0e"]); }   // 흑요석
+    for (let i = 0; i < 90; i++) { const [x, y] = rnd(); put(x, y, R() < .3 ? "#ffb03d" : "#120806"); }
+    edges((x, y) => { lump(x, y, 6 + R() * 3, ["#4a2a1e", "#3a2016", "#28140e", "#120806"]); if (R() < .4) { put(x, y - 6, "#ffb03d"); put(x + 1, y - 7, "#ff7a3d"); } });
+  }),
+  rift: () => pxGround(3709, ["#141028", "#1a1430", "#201838", "#0e0c1e"], ({ put, R, crack, edges, rnd, lump, w, h }) => {
+    for (let i = 0; i < 160; i++) { const x = R() * w | 0, y = R() * h | 0; put(x, y, ["#ffffff", "#c8c0ff", "#8fd8ff", "#ff9fe0"][i % 4]); }
+    for (let i = 0; i < 10; i++) { const [x, y] = rnd(); crack(x, y, 14 + R() * 12, "#8a5ad0", "#3a2a6a"); }
+    for (let i = 0; i < 8; i++) { const [x, y] = rnd();   // 반짝이는 큰 별
+      put(x, y, "#ffffff"); put(x - 1, y, "#c8c0ff"); put(x + 1, y, "#c8c0ff"); put(x, y - 1, "#c8c0ff"); put(x, y + 1, "#c8c0ff"); put(x - 2, y, "#5a4a9a"); put(x + 2, y, "#5a4a9a"); put(x, y - 2, "#5a4a9a"); put(x, y + 2, "#5a4a9a"); }
+    edges((x, y) => lump(x, y, 6 + R() * 3, ["#5a4a8a", "#44386e", "#2e2650", "#140f26"], "#06040c"));
+  }),
+});
 
 // ── 사냥터 바닥: 공통 틀 (흙 4단계 점 무늬) + 사냥터마다 소품 ──
 function pxGround(seed, T, deco) {
