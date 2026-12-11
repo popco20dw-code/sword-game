@@ -267,6 +267,13 @@ body.pxui .pxf { border-width: 2px !important;
   clip-path: polygon(2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 2px 2px); }
 body.pxui .pxf.pxb { box-shadow: inset 0 2px rgba(255, 255, 255, .09), inset 0 -2px rgba(0, 0, 0, .35); }
 body.pxui img { image-rendering: pixelated; }
+body.pxui .g-mini { background: var(--px-orb-g) center / 100% 100% no-repeat; image-rendering: pixelated; animation-timing-function: steps(4); }
+body.pxui .cg-orb-mini { background: var(--px-orb-c) center / 100% 100% no-repeat; image-rendering: pixelated; animation-timing-function: steps(4); }
+body.pxui .cg-orb { background: var(--orb) center / 100% 100% no-repeat; box-shadow: none; image-rendering: pixelated; }
+body.pxui .g-orb { background: var(--orb) center / 100% 100% no-repeat; image-rendering: pixelated; }
+body.pxui .g-back { background: var(--px-cardback) center / 100% 100%; image-rendering: pixelated; }
+body.pxui .g-back::after { content: ""; width: 42%; aspect-ratio: 1; background: var(--px-star) center / 100% 100%; image-rendering: pixelated; opacity: .9; }
+body.pxui .cg-card .cg-mini .cg-soul { font-size: 0; width: 46px; height: 46px; background: var(--px-soul) center / 100% 100% no-repeat; image-rendering: pixelated; }
 body.pxui svg { shape-rendering: crispEdges; }
 body.pxui canvas.pxc { image-rendering: pixelated; }
 canvas.px-txt { position: absolute; pointer-events: none; background: transparent !important; border-radius: 0 !important; aspect-ratio: auto !important; max-width: none !important; margin: 0 !important; }
@@ -1132,7 +1139,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v260";
+const GAME_VERSION = "v261";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1645,8 +1652,48 @@ function pxSetup() {
   const av = document.querySelector(".anvil-art");
   if (av) pxFromSvg(av.outerHTML.replace(/ class="[^"]*"/, "").replace(/ aria-hidden="true"/, ""), "#000000", 40, 16, ["#26221f", "#37322d", "#5a534b", "#8a837a"], "#0a0605", 3)
     .then(cv => { const t = $("px-anvil").getContext("2d"); t.clearRect(0, 0, 40, 16); t.drawImage(cv, 0, 0); t.fillStyle = "#8a837a"; t.fillRect(5, 1, 28, 1); });
+  pxGachaSetup();
   setInterval(pxTick, 140);
   pxWatch(); setTimeout(() => pxScan(document.body), 0);
+}
+
+// ── 도트 화면: 뽑기 구슬·카드 뒷면·소울 (v261) ──
+const pxOrbCache = {};
+function pxOrbUrl(col) {   // 32×32 빛 구슬: 계단식 빛무리 + 둥근 구슬 + 하이라이트
+  if (pxOrbCache[col]) return pxOrbCache[col];
+  const N = 32, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d");
+  const n = parseInt(col.slice(1), 16), R = n >> 16, G = (n >> 8) & 255, B = n & 255;
+  const mix = k => `rgb(${Math.round(R + (255 - R) * k)},${Math.round(G + (255 - G) * k)},${Math.round(B + (255 - B) * k)})`;
+  const dk = k => `rgb(${Math.round(R * k)},${Math.round(G * k)},${Math.round(B * k)})`;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const dx = x + 0.5 - 16, dy = y + 0.5 - 16, d = Math.hypot(dx, dy), ck = (x + y) % 2;
+    let f = null, a = 1;
+    if (d <= 10.5) { const l = Math.hypot(dx + 3.5, dy + 3.5); f = l < 3 ? "#ffffff" : l < 6 ? mix(0.65) : l < 9.5 ? col : l < 12.5 ? dk(0.78) : dk(0.55); if (d > 9.6) f = dk(0.45); }
+    else if (d <= 12.5) { f = col; a = ck ? 0.55 : 0.25; }
+    else if (d <= 15) { if (ck) { f = col; a = 0.22; } }
+    if (f) { g.globalAlpha = a; g.fillStyle = f; g.fillRect(x, y, 1, 1); }
+  }
+  g.globalAlpha = 1; g.fillStyle = "#ffffff"; g.fillRect(11, 10, 2, 1); g.fillRect(10, 11, 1, 2);
+  return (pxOrbCache[col] = c.toDataURL());
+}
+function pxGachaSetup() {
+  const b = document.body.style;
+  b.setProperty("--px-orb-g", `url(${pxOrbUrl("#c08aff")})`); b.setProperty("--px-orb-c", `url(${pxOrbUrl("#ffd24a")})`);
+  { const c = document.createElement("canvas"); c.width = 20; c.height = 28; const g = c.getContext("2d");   // 카드 뒷면: 테두리 + 마름모 무늬
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 20; x++) {
+      const edge = x === 0 || y === 0 || x === 19 || y === 27, in2 = x === 1 || y === 1 || x === 18 || y === 26, lat = (x + y) % 6 === 0 || (x - y + 60) % 6 === 0;
+      g.fillStyle = edge ? "#6b5a80" : in2 ? "#2a1e3a" : x === 2 || y === 2 || x === 17 || y === 25 ? "#8a76a6" : lat ? "#2c2040" : "#1c1428"; g.fillRect(x, y, 1, 1); }
+    for (const [x, y] of [[4, 4], [15, 4], [4, 23], [15, 23]]) { g.fillStyle = "#b9a6d6"; g.fillRect(x, y, 1, 1); }
+    b.setProperty("--px-cardback", `url(${c.toDataURL()})`); }
+  { const c = document.createElement("canvas"); c.width = c.height = 9; const g = c.getContext("2d");   // 네 갈래 별
+    for (let i = -4; i <= 4; i++) { g.fillStyle = Math.abs(i) < 2 ? "#ffffff" : "#b9a6d6"; g.fillRect(4 + i, 4, 1, 1); g.fillRect(4, 4 + i, 1, 1); }
+    g.fillStyle = "#d8c8f0"; for (const [x, y] of [[3, 3], [5, 3], [3, 5], [5, 5]]) g.fillRect(x, y, 1, 1);
+    b.setProperty("--px-star", `url(${c.toDataURL()})`); }
+  { const c = document.createElement("canvas"); c.width = c.height = 12; const g = c.getContext("2d");   // 소울: 위로 꼬리 친 혼불
+    const M = ["....1.......", "...12.......", "...121......", "..1221..1...", "..12221.1...", ".1223221....", ".12333221...", "123333321...", "123343321...", ".1233321....", "..12221.....", "...111......"];
+    const P = { 1: "#5a4a8a", 2: "#a898e0", 3: "#e8e0ff", 4: "#ffffff" };
+    M.forEach((r, y) => [...r].forEach((ch, x) => { if (P[ch]) { g.fillStyle = P[ch]; g.fillRect(x + 1, y, 1, 1); } }));
+    b.setProperty("--px-soul", `url(${c.toDataURL()})`); }
 }
 
 // ── 도트 화면: 화면 전체 (v240) ──
@@ -1714,7 +1761,7 @@ function pxTxtClear(g) {
 }
 function pxRefresh() {
   if (PX()) { pxSetup(); pxWatch(); pxScan(document.body); }
-  if (mxCv) mxG = pxCanvasSetup(mxCv, W, MN_H);
+  if (mxCv) mxG = pxCanvasSetup(mxCv, W, MN_H, true);
 }
 
 // ── 도트 그림: 사냥터별로 직접 찍은 도트 (v241: 초원 — 바닥·슬라임·슬라임 킹·모험가) ──
@@ -6390,7 +6437,8 @@ function showGacha(results, best) {
     return;
   }
   // 빛의 구슬이 모이며 흔들림 (영웅 이상이 있으면 노란빛, 아니면 보랏빛. 전설인지는 알 수 없게) → 번쩍 터지고 카드가 깔림
-  stage.innerHTML = `<div class="g-orb" style="--c:${best.stars >= 4 ? "#ffd65a" : "#c9b6ff"}"></div><p>소환 중</p>`;
+  const oc = best.stars >= 4 ? "#ffd65a" : "#c9b6ff";
+  stage.innerHTML = `<div class="g-orb" style="--c:${oc}${PX() ? `;--orb:url(${pxOrbUrl(oc)})` : ""}"></div><p>소환 중</p>`;
   sfx("gCharge");
   $("g-skip").onclick = () => deal(false);
   gLater(1800, () => { sfx("gBurst"); deal(true); });
@@ -6513,6 +6561,7 @@ function showCharGacha(res) {
   const paint = () => {
     const st = Math.min(STAGE, Math.floor(taps * (STAGE + 1) / TAPS));
     orb.style.setProperty("--c", STEPS[st]);
+    if (PX()) orb.style.setProperty("--orb", `url(${pxOrbUrl(STEPS[st])})`);   // 도트 구슬 (v261)
     orb.classList.toggle("legend", st === 5);
     hint.textContent = `눌러서 깨우기 (${TAPS - taps})`;
     return st;
@@ -15294,6 +15343,99 @@ function mxStep(dt) {
   if (mx.cache.size > 3000) for (const key of mx.cache.keys()) { if (Math.abs(+key.split(",")[1] - m.y) > 60) mx.cache.delete(key); }
 }
 
+// ── 도트 화면: 광산 (v261) ── 칸 그림은 17×17 도트를 3배로, 캐릭터는 GPT 도트, 곡괭이는 각도마다 픽셀을 찍음
+const pxOn = () => PX();   // mxDraw 안에서는 PX가 캐릭터 x 좌표라 이 이름으로 부름
+function pxCv(key, w, h, paint) {   // 테두리·여백 없는 도트 캔버스 (저장해 두고 다시 씀)
+  if (pxSprCache.has(key)) return pxSprCache.get(key);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"); paint(g, (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); });
+  pxSprCache.set(key, c); return c;
+}
+const PX_MT = {   // 기본·밝은·어두운·장식
+  dirt: ["#7a5534", "#8c6440", "#5e3f24", "#a8875e"], stone: ["#6b6a70", "#7d7c82", "#4e4d54", "#3a3940"],
+  rubble: ["#5e5246", "#706253", "#463c33", "#8a7a66"], hard: ["#4a4f63", "#5a6078", "#353a4a", "#7a82a0"],
+  obsid: ["#2a2138", "#3a2e4e", "#1a1424", "#7a6aa8"], magma: ["#6a2a1a", "#8a3a20", "#4a1a10", "#ff8a3a"],
+  crystal: ["#3a6a8a", "#5a9abf", "#2a4a64", "#c8f4ff"], abyss: ["#120a20", "#2a1a44", "#08040e", "#8a6aff"],
+  boulder: ["#3a2a1c", "#46331f", "#2a1d12", "#5a4228"],
+};
+function pxMineTile(kind, v) {
+  const P = PX_MT[kind] || PX_MT.dirt;
+  return pxCv(`mt:${kind}:${v}`, 17, 17, (g, put) => {
+    let s = 1234 + v * 7919 + kind.length * 131; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) { const r = rnd(); put(x, y, r < 0.1 ? P[1] : r < 0.2 ? P[2] : P[0]); }
+    for (let i = 0; i < 17; i++) { put(i, 0, P[1]); put(0, i, P[1]); put(i, 16, P[2]); put(i, 15, P[2]); put(16, i, P[2]); }
+    const walk = (n, col, hot) => { let x = 3 + Math.floor(rnd() * 11), y = 3 + Math.floor(rnd() * 9); for (let i = 0; i < n; i++) { put(x, y, col); if (hot && i % 2) put(x, y - 1, hot); x = Math.max(1, Math.min(15, x + (rnd() < 0.5 ? 1 : -1))); y = Math.max(1, Math.min(14, y + (rnd() < 0.6 ? 1 : 0))); } };
+    const blobAt = (w, h, col, sh) => { const x = 2 + Math.floor(rnd() * (13 - w)), y = 2 + Math.floor(rnd() * (12 - h)); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) put(x + i, y + j, col); for (let i = 0; i < w; i++) put(x + i, y + h, sh); };
+    if (kind === "dirt") for (let i = 0; i < 3; i++) blobAt(2, 1, P[3], P[2]);
+    else if (kind === "stone") { walk(5, P[3]); if (v) walk(4, P[3]); }
+    else if (kind === "rubble") for (let i = 0; i < 4; i++) blobAt(3, 2, P[3], P[2]);
+    else if (kind === "hard") { for (let i = 0; i < 7; i++) { put(2 + i, 9 - i, P[3]); put(8 + i, 14 - i, P[3]); } }
+    else if (kind === "obsid") { for (let i = 0; i < 6; i++) put(3 + i, 8 - i, P[3]); put(12, 4, P[3]); put(5, 12, P[3]); }
+    else if (kind === "magma") { walk(6, "#c8501e", P[3]); walk(5, "#c8501e", "#ffd060"); }
+    else if (kind === "crystal") for (let k = 0; k < 2; k++) { const x = 3 + k * 7 + Math.floor(rnd() * 3), y = 5 + Math.floor(rnd() * 4);
+      for (let j = 0; j < 6; j++) for (let i = -1; i <= 1; i++) if (j > 1 || i === 0) put(x + i, y + j, i < 0 ? P[3] : i > 0 ? P[1] : "#ffffff"); }
+    else if (kind === "abyss") for (let i = 0; i < 5; i++) put(2 + Math.floor(rnd() * 13), 2 + Math.floor(rnd() * 12), i % 2 ? P[3] : "#c8b8ff");
+  });
+}
+const pxMineAir = (lit, v) => pxCv(`ma:${lit ? 1 : 0}:${v}`, 17, 17, (g, put) => {
+  let s = 77 + v * 31; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, B = lit ? "#2a1d12" : "#1a120b", D = lit ? "#22170e" : "#140e08", L = lit ? "#33241a" : "#1f160e";
+  for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) { const r = rnd(); put(x, y, r < 0.08 ? D : r < 0.13 ? L : B); }
+});
+const pxMineDark = () => pxCv("md", 17, 17, (g, put) => { let s = 5; for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) { s = s * 16807 % 2147483647; put(x, y, s % 23 === 0 ? "#18120c" : "#120d09"); } });
+const pxBoulder = () => pxSpr("mboulder", 13, 12, (g, put) => {
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 13; x++) { const dx = (x - 6) / 6.5, dy = (y - 6) / 6; if (dx * dx + dy * dy > 1) continue;
+    const l = -(dx * 0.6 + dy * 0.8); put(x, y, l > 0.45 ? "#e0dacb" : l > 0 ? "#c8c2b4" : l > -0.45 ? "#a39d90" : "#7a756a"); }
+  put(4, 4, "#f4f0e6"); put(8, 7, "#7a756a"); put(9, 7, "#7a756a"); put(5, 9, "#8a8478");
+});
+const pxOre = col => pxSpr("ore:" + col, 9, 7, (g, put) => {
+  const dk = shade(col, -0.45), hi = shade(col, 0.6);
+  for (const [cx, cy] of [[1, 3], [4, 1], [6, 4]]) { put(cx + 1, cy, hi); put(cx, cy + 1, col); put(cx + 1, cy + 1, col); put(cx + 2, cy + 1, dk); put(cx + 1, cy + 2, dk); }
+});
+const pxSpark = big => pxSpr("mspark:" + big, 7, 7, (g, put) => {
+  const n = big ? 3 : 2; for (let i = -n; i <= n; i++) { put(3 + i, 3, "#ffffff"); put(3, 3 + i, "#ffffff"); } if (big) { put(2, 2, "#fff6c8"); put(4, 4, "#fff6c8"); put(2, 4, "#fff6c8"); put(4, 2, "#fff6c8"); }
+}, null);
+const pxHouse = () => pxSpr("mhouse", 36, 24, (g, put) => {
+  for (let y = 0; y < 10; y++) for (let x = 18 - y * 1.8 - 1; x <= 18 + y * 1.8; x++) put(Math.round(x), y, (y + Math.round(x)) % 4 === 0 ? "#8a3226" : y % 3 === 2 ? "#a8402e" : "#c0503a");
+  for (let x = 0; x < 36; x++) put(x, 10, "#6a2418");
+  for (let y = 11; y < 24; y++) for (let x = 4; x < 32; x++) put(x, y, y % 3 === 0 ? "#2e2012" : x % 7 === 0 ? "#30210f" : "#3a2a1a");
+  for (let y = 14; y < 19; y++) for (let x = 9; x < 15; x++) put(x, y, x === 11 || y === 16 ? "#c08a40" : "#ffd28a");
+  for (let y = 15; y < 24; y++) for (let x = 21; x < 27; x++) put(x, y, x === 21 || x === 26 || y === 15 ? "#2a1a0c" : "#5a3a1c");
+  put(25, 19, "#e0b040");
+});
+function pxMineSurface(g) {   // 땅 위: 계단식 노을 하늘·집·풀
+  const C = MN_CELL, bands = ["#2a3a6a", "#3e4a78", "#5a5680", "#86647a", "#b4786a", "#d8925e", "#e8a860"], top = -C * 6, bh = C * 7 / bands.length;
+  bands.forEach((col, i) => { g.fillStyle = col; g.fillRect(0, Math.round(top + i * bh), W, Math.ceil(bh) + 1); });
+  const h = pxHouse(); g.drawImage(h, Math.round(W - 75 - h.width * 1.5), Math.round(C - 6 - h.height * 3 + 3), h.width * 3, h.height * 3);
+  g.fillStyle = "#3a7a30"; g.fillRect(0, C - 6, W, 8); g.fillStyle = "#5aa040";
+  for (let x = 0; x < W; x += 6) { g.fillRect(x, C - 6, 3, 3); if (x % 18 === 0) g.fillRect(x + 3, C - 9, 3, 3); }
+}
+// 곡괭이: 손잡이 + 끝의 휜 쇠 머리
+function pxPick(g, x, y, a, L) {
+  const da = Math.round(a / (Math.PI / 32)), k = `pick:${((da % 64) + 64) % 64}:${L}`;
+  let c = pxSprCache.get(k);
+  if (!c) {
+    const an = da * Math.PI / 32, ux = Math.cos(an), uy = Math.sin(an), R = L + 12, S = R * 2 + 1;
+    c = document.createElement("canvas"); c.width = c.height = S; const q = c.getContext("2d");
+    for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) {
+      const dx = xx - R, dy = yy - R, u = dx * ux + dy * uy, v = -dx * uy + dy * ux, av = Math.abs(v);
+      const hu = u - (L - 0.07 * v * v), th = 1.6 * (1 - av / 11) + 0.4;
+      let f = null;
+      if (av <= 10.5 && Math.abs(hu) <= th) f = hu < 0 ? "#e4e4ec" : "#9a9aa8"; else if (av <= 11.5 && Math.abs(hu) <= th + 1) f = "#24242c";
+      else if (u >= 0 && u <= L && av <= 0.9) f = "#9a6a34"; else if (u >= 0 && u <= L && av <= 1.9) f = "#3a2210";
+      if (f) { q.fillStyle = f; q.fillRect(xx, yy, 1, 1); }
+    }
+    c.R = R; pxSprCache.set(k, c);
+  }
+  g.drawImage(c, Math.round(x) - c.R, Math.round(y) - c.R);
+}
+function pxMinePlayer(g, x, y, face, t, stunned) {   // GPT 도트 캐릭터 (없으면 false)
+  const key = state.char, v = PX_HERO_IMG[key]; if (!v?.ok) return false;
+  const cx = Math.cos(face), cy = Math.sin(face), dir = Math.abs(cx) > Math.abs(cy) * 1.1 ? "side" : cy > 0 ? "down" : "up";
+  const i = { down: 0, up: 2, side: 4 }[dir], fl = dir === "side" && cx < 0, sp = pxHeroImg(key, i, fl, false), X = Math.round(x - sp.width / 2), Y = Math.round(y + 22 - sp.height);
+  g.drawImage(sp, X, Y);
+  if (stunned && Math.floor(t * 4) % 2) { g.save(); g.globalAlpha = 0.5; g.drawImage(pxHeroImg(key, i, fl, true), X, Y); g.restore(); }   // 기절: 깜빡임
+  return true;
+}
 function mxDraw() {
   const g = mxG, t = performance.now() / 1000, m = MP(), now = Date.now();
   pxTxtClear(g);
@@ -15303,7 +15445,8 @@ function mxDraw() {
   g.translate(0, -mx.cam);
   const y0 = Math.max(0, Math.floor(mx.cam / MN_CELL) - 1), y1 = Math.floor((mx.cam + MN_H) / MN_CELL) + 1;
   const PX = (mx.rx + 0.5) * MN_CELL, PY = (mx.ry + 0.5) * MN_CELL, VIS = mx.torchT > 0 ? 4.2 : 1.6;
-  if (y0 === 0) {
+  if (y0 === 0 && pxOn()) pxMineSurface(g);
+  else if (y0 === 0) {
     const sky = g.createLinearGradient(0, -MN_CELL * 6, 0, MN_CELL); sky.addColorStop(0, "#2a3a6a"); sky.addColorStop(1, "#e8a860");
     g.fillStyle = sky; g.fillRect(0, -MN_CELL * 6, W, MN_CELL * 7);
     g.fillStyle = "#3a2a1a"; g.fillRect(W - 120, MN_CELL * 0.1, 90, MN_CELL * 0.9); g.fillStyle = "#c0503a"; g.beginPath(); g.moveTo(W - 130, MN_CELL * 0.15); g.lineTo(W - 75, -MN_CELL * 0.5); g.lineTo(W - 20, MN_CELL * 0.15); g.fill();
@@ -15313,35 +15456,49 @@ function mxDraw() {
   const qSet = new Map(m.q.map(([x, y], i) => [x + "," + y, i]));
   for (let y = Math.max(1, y0); y <= y1; y++) for (let x = 0; x < MN_COLS; x++) {
     const c = mxCell(x, y), X = x * MN_CELL, Y = y * MN_CELL, dist = Math.hypot(x - mx.rx, y - mx.ry), lit = dist <= VIS, known = bit(m.known, x, y);
+    const px = pxOn(), XR = Math.round(X), YR = Math.round(Y), TW = Math.round(X + MN_CELL) - XR, TH = Math.round(Y + MN_CELL) - YR, tile = spr => g.drawImage(spr, XR, YR, TW, TH);   // 도트 칸 (v261)
     if (c.b === "air") {
       if (c.cave && !mxIsDug(x, y) && !lit && !known) { g.fillStyle = "#0b0705"; g.fillRect(X, Y, MN_CELL + 0.5, MN_CELL + 0.5); continue; }
+      if (px) { tile(pxMineAir(lit, (x * 7 + y * 3) % 3)); continue; }
       g.fillStyle = lit ? "#2a1d12" : "#1a120b"; g.fillRect(X, Y, MN_CELL + 0.5, MN_CELL + 0.5); continue;
     }
     const B = MN_BLOCKS[c.b], s = c.seed ?? 0.5;
     if (lit || known) {
       const wob = c.b === "boulder" && c.wob > 0 ? Math.sin(t * 40) * 2 : 0;
       g.globalAlpha = lit ? 1 : 0.45;
+      if (px) {
+        tile(pxMineTile(c.b, Math.floor(s * 3) % 3));
+        if (c.b === "boulder") { const b = pxBoulder(); g.drawImage(b, Math.round(X + MN_CELL / 2 + wob - b.width * 1.5), Math.round(Y + MN_CELL / 2 - b.height * 1.5), b.width * 3, b.height * 3); }
+        if (c.ore) { const o = pxOre(MN_ORES[c.ore].col); g.drawImage(o, Math.round(X + MN_CELL * (0.3 + s * 0.4) - o.width * 1.5), Math.round(Y + MN_CELL * (0.35 + (s * 7 % 1) * 0.3) - o.height * 1.5), o.width * 3, o.height * 3); }
+      } else {
       g.fillStyle = B.c; g.fillRect(X + wob, Y, MN_CELL + 0.5, MN_CELL + 0.5);
       g.fillStyle = B.c2; g.fillRect(X + wob + 3, Y + 3, MN_CELL - 6, MN_CELL * 0.35);
       g.fillStyle = "rgba(0,0,0,.22)"; g.fillRect(X + wob, Y + MN_CELL - 5, MN_CELL, 5);
       if (c.b === "boulder") { g.fillStyle = "#c8c2b4"; g.beginPath(); g.arc(X + MN_CELL / 2 + wob, Y + MN_CELL / 2, MN_CELL * 0.36, 0, 6.28); g.fill(); }
       if (c.b === "crystal") { g.fillStyle = "rgba(190,240,255,.35)"; g.beginPath(); g.moveTo(X + 12, Y + 40); g.lineTo(X + 18, Y + 18); g.lineTo(X + 24, Y + 40); g.fill(); }
       if (c.ore) { const col = MN_ORES[c.ore].col, cx = X + MN_CELL * (0.3 + s * 0.4), cy = Y + MN_CELL * (0.35 + (s * 7 % 1) * 0.3); for (let i = 0; i < 3; i++) { g.fillStyle = col; g.beginPath(); const ox = cx + (i - 1) * 8, oy = cy + (i % 2) * 6; g.moveTo(ox, oy - 6); g.lineTo(ox + 5, oy); g.lineTo(ox, oy + 6); g.lineTo(ox - 5, oy); g.fill(); } }
+      }
       if (c.haz) { const H = { gas: "rgba(155,224,90,.7)", water: "rgba(80,150,230,.7)", lava: "rgba(255,110,40,.8)" }[c.haz];
-        g.fillStyle = H; for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i / 3 + s) % 1; g.beginPath(); g.arc(X + MN_CELL * (0.25 + i * 0.25), Y + MN_CELL * (1 - k), 3, 0, 6.28); g.fill(); }
+        g.fillStyle = H; for (let i = 0; i < 3; i++) { const k = (t * 0.6 + i / 3 + s) % 1; if (px) { g.fillRect(Math.round((X + MN_CELL * (0.25 + i * 0.25)) / 3) * 3 - 3, Math.round(Y + MN_CELL * (1 - k)) - 3, 6, 6); continue; } g.beginPath(); g.arc(X + MN_CELL * (0.25 + i * 0.25), Y + MN_CELL * (1 - k), 3, 0, 6.28); g.fill(); }
         g.font = "bold 11px sans-serif"; g.textAlign = "center"; g.fillStyle = H; g.fillText(MN_HAZ[c.haz].name, X + MN_CELL / 2, Y + 14); }
       if (c.tr && (known || lit)) { g.font = "bold 10px sans-serif"; g.textAlign = "center"; g.fillStyle = MN_TREASURE.find(q => q[0] === c.tr)[4]; g.fillText(MN_TREASURE.find(q => q[0] === c.tr)[1], X + MN_CELL / 2, Y + MN_CELL - 8); }
       g.globalAlpha = 1;
     } else {   // 어둠: 아무것도 안 보이고 희미한 결만
-      g.fillStyle = "#120d09"; g.fillRect(X, Y, MN_CELL + 0.5, MN_CELL + 0.5);
-      g.strokeStyle = "rgba(255,255,255,.03)"; g.strokeRect(X + 0.5, Y + 0.5, MN_CELL - 1, MN_CELL - 1);
+      if (px) tile(pxMineDark());
+      else { g.fillStyle = "#120d09"; g.fillRect(X, Y, MN_CELL + 0.5, MN_CELL + 0.5);
+      g.strokeStyle = "rgba(255,255,255,.03)"; g.strokeRect(X + 0.5, Y + 0.5, MN_CELL - 1, MN_CELL - 1); }
       if (c.ore && dist <= 3.2) { const tw = 0.5 + 0.5 * Math.sin(t * 3 + x * 7 + y); g.globalAlpha = 0.2 + 0.4 * tw; g.fillStyle = MN_ORES[c.ore].col; g.fillRect(X + MN_CELL / 2 - 1.5, Y + MN_CELL / 2 - 1.5, 3, 3); g.globalAlpha = 1; }
     }
     if (c.tr) {   // 보물의 빛: 어둠 속에서도 멀리서 보임
       const col = MN_TREASURE.find(q => q[0] === c.tr)[4], pul = 0.6 + 0.4 * Math.sin(t * 3 + x + y), cx = X + MN_CELL / 2, cy = Y + MN_CELL / 2;
+      if (px) {   // 도트: 겹친 네모 빛 + 반짝이
+        g.save(); g.fillStyle = col; for (const [f, al] of [[0.7, 0.12], [0.5, 0.18], [0.3, 0.3]]) { const rr = Math.round(MN_CELL * f * pul / 3) * 3; g.globalAlpha = al; g.fillRect(Math.round(cx) - rr, Math.round(cy) - rr * 0.6, rr * 2, rr * 1.2); g.fillRect(Math.round(cx) - rr * 0.6, Math.round(cy) - rr, rr * 1.2, rr * 2); }
+        g.restore(); const sp = pxSpark(pul > 0.8); g.drawImage(sp, Math.round(cx - sp.width * 1.5), Math.round(cy - sp.height * 1.5), sp.width * 3, sp.height * 3);
+      } else {
       const gr = g.createRadialGradient(cx, cy, 2, cx, cy, MN_CELL * 0.7 * pul); gr.addColorStop(0, col); gr.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = gr; g.fillRect(cx - MN_CELL, cy - MN_CELL, MN_CELL * 2, MN_CELL * 2);
       g.fillStyle = "#fff"; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + t, rr = i % 2 ? 3 : 8 * pul; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } g.fill();
+      }
     }
     if (qSet.has(x + "," + y)) {   // 예약한 경로
       const i = qSet.get(x + "," + y);
@@ -15354,11 +15511,14 @@ function mxDraw() {
       }
     }
   }
-  for (const f of mx.falls) { g.fillStyle = "#c8c2b4"; g.beginPath(); g.arc(f.x * MN_CELL + MN_CELL / 2, f.fy * MN_CELL + MN_CELL / 2, MN_CELL * 0.36, 0, 6.28); g.fill(); }
+  for (const f of mx.falls) { if (pxOn()) { const b = pxBoulder(); g.drawImage(b, Math.round(f.x * MN_CELL + MN_CELL / 2 - b.width * 1.5), Math.round(f.fy * MN_CELL + MN_CELL / 2 - b.height * 1.5), b.width * 3, b.height * 3); continue; } g.fillStyle = "#c8c2b4"; g.beginPath(); g.arc(f.x * MN_CELL + MN_CELL / 2, f.fy * MN_CELL + MN_CELL / 2, MN_CELL * 0.36, 0, 6.28); g.fill(); }
   const stunned = (m.stunUntil || 0) > now, digging = m.dig && now >= m.dig.t0;
   const face = m.dig ? Math.atan2(m.dig.y - m.y, m.dig.x - m.x) : Math.PI / 2;
-  g.save(); g.translate(PX, PY); g.scale(1.45, 1.45); drawCharacter(g, state.char, 0, 0, P_R, face, t, stunned); g.restore();
-  if (digging && !stunned) { const sw = Math.sin(t * 9); g.strokeStyle = "#c8c8d0"; g.lineWidth = 4; g.beginPath(); g.moveTo(PX, PY); g.lineTo(PX + Math.cos(face + sw * 0.6) * 26, PY + Math.sin(face + sw * 0.6) * 26); g.stroke(); if (Math.random() < 0.15) mxBurst(m.dig.x, m.dig.y, "#a08060", 2); }
+  const pxDig = digging && !stunned && pxOn(), pa = face + Math.sin(t * 9) * 0.6;
+  if (pxDig && Math.sin(pa) <= 0.15) pxPick(g, PX, PY, pa, 22);   // 도트 곡괭이: 몸 뒤쪽이면 먼저 (v261)
+  if (!(pxOn() && pxMinePlayer(g, PX, PY, face, t, stunned))) { g.save(); g.translate(PX, PY); g.scale(1.45, 1.45); drawCharacter(g, state.char, 0, 0, P_R, face, t, stunned); g.restore(); }
+  if (pxDig && Math.sin(pa) > 0.15) pxPick(g, PX, PY, pa, 22);
+  if (digging && !stunned) { const sw = Math.sin(t * 9); if (!pxOn()) { g.strokeStyle = "#c8c8d0"; g.lineWidth = 4; g.beginPath(); g.moveTo(PX, PY); g.lineTo(PX + Math.cos(face + sw * 0.6) * 26, PY + Math.sin(face + sw * 0.6) * 26); g.stroke(); } if (Math.random() < 0.15) mxBurst(m.dig.x, m.dig.y, "#a08060", 2); }
   if (stunned) { g.fillStyle = "#ffe066"; g.font = "bold 13px sans-serif"; g.textAlign = "center"; g.fillText(`기절 ${Math.ceil((m.stunUntil - now) / 1000)}초`, PX, PY - 30); }
   for (const p of mx.parts) { g.globalAlpha = Math.max(0, p.t / 0.6); g.fillStyle = p.col; g.fillRect(p.x - 2, p.y - 2, 4, 4); }
   g.globalAlpha = 1; g.textAlign = "center";
@@ -15379,7 +15539,7 @@ function mxLoop(now) {
 }
 function mxSetup() {
   mxCv = $("mine-cv");
-  mxG = pxCanvasSetup(mxCv, W, MN_H);   // 도트 화면이면 반 해상도 (v240)
+  mxG = pxCanvasSetup(mxCv, W, MN_H, true);   // 도트 화면도 1배 해상도 (v261: 칸을 도트로 그림)
   const toCell = e => { const r = mxCv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) * W / r.width / MN_CELL), Math.floor(((e.clientY - r.top) * MN_H / r.height + mx.cam) / MN_CELL)]; };
   // 누르기: 예약·걷기 / 위아래로 끌기: 둘러보기
   mxCv.addEventListener("pointerdown", e => { if (!mx) return; e.preventDefault(); mxCv.setPointerCapture?.(e.pointerId); mxPtr = { y: e.clientY, cam: mx.cam, moved: false }; });
