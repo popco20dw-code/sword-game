@@ -1142,7 +1142,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v267";
+const GAME_VERSION = "v268";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -12782,7 +12782,10 @@ drawW3 = function (r, t) {
 function drawArcheFx(a, t) {
   const S = run.stage, p = run.p;
   const ik = pxArche("ink");
-  if (ik) for (const k of S.inks || []) { const z = k.r * 2.3; ctx.save(); ctx.globalAlpha = Math.min(1, k.t / 0.6); ctx.drawImage(ik.img, k.x - z / 2, k.y - z / 2, z, z); ctx.restore(); }
+  if (ik) {   // 반투명 먹물은 점무늬 도트 층을 거치지 않고 본 캔버스에 바로 (점무늬로 지저분해지지 않게, v268)
+    const G = ctx === pxL.g ? pxL.main : ctx;
+    for (const k of S.inks || []) { const z = Math.round(k.r * 2.3); G.save(); G.imageSmoothingEnabled = false; G.globalAlpha = 0.7 * Math.min(1, k.t / 0.6); G.drawImage(ik.img, Math.round(k.x - z / 2), Math.round(k.y - z / 2), z, z); G.restore(); }
+  }
   else for (const k of S.inks || []) { ctx.fillStyle = `rgba(30,24,14,${0.55 * Math.min(1, k.t / 0.6)})`; ctx.beginPath(); for (let i = 0; i <= 28; i++) { const an = i / 28 * Math.PI * 2, rr = k.r * (0.9 + 0.07 * Math.sin(an * 3 + k.x) + 0.04 * Math.sin(an * 7 + k.y)); ctx[i ? "lineTo" : "moveTo"](k.x + Math.cos(an) * rr, k.y + Math.sin(an) * rr); } ctx.fill(); }
   const c = S.paint;
   if (c) {
@@ -13136,9 +13139,9 @@ function w2Update(dt) {
 // 도트 화면: 장판·예고·시야 가림처럼 선과 그라데이션으로 그린 효과는 반 해상도 캔버스에 그려 2배로 키움 → 몹·바닥과 같은 2칸 도트 (v266)
 // 글자는 흐려지지 않게 본 캔버스(글자 캔버스)로 넘김
 const pxL = { cv: null, g: null, main: null };
-const PX_DITHER = (() => {   // [투명도 × 4×4 자리] → 5단계로 끊은 투명도
-  const BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16), T = new Uint8Array(4096);
-  for (let a = 0; a < 256; a++) for (let j = 0; j < 16; j++) { const v = a / 255 * 4, b = Math.floor(v); T[(a << 4) | j] = Math.min(4, b + (v - b > BY[j] ? 1 : 0)) * 63.75; }
+const PX_DITHER = (() => {   // 투명도 → 9단계로 끊은 투명도 (v268: 점무늬로 섞으면 옅은 덧칠이 지저분해져서 섞지 않고 계단만)
+  const T = new Uint8Array(4096);
+  for (let a = 0; a < 256; a++) for (let j = 0; j < 16; j++) { T[(a << 4) | j] = Math.round(a / 255 * 8) * 31.875; }
   return T; })();
 function pxLayer(fn) {
   if (!PX()) return fn();
@@ -13160,7 +13163,7 @@ function pxLayer(fn) {
   ctx = g; g.save();
   try { fn(); } finally { g.restore(); ctx = M; }
   if (!(pxL.dirty = pxL.n > 0)) return;
-  // 투명도를 5단계로 끊고 4×4 바둑 무늬로 섞음 → 부드러운 그라데이션도 도트 무늬로
+  // 투명도를 9단계로 끊음 → 부드러운 그라데이션이 계단처럼 끊긴 도트 그림으로
   const id = g.getImageData(0, 0, W / 2, H / 2), d = id.data, T = PX_DITHER;
   for (let y = 0, i = 3; y < H / 2; y++) { const row = (y & 3) << 2; for (let x = 0; x < W / 2; x++, i += 4) { const a = d[i]; if (a) d[i] = T[(a << 4) | row | (x & 3)]; } }
   g.putImageData(id, 0, 0);
