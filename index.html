@@ -1132,7 +1132,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v249";
+const GAME_VERSION = "v250";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1782,6 +1782,85 @@ function pxAdventurer(p, t, hurt) {
     pxStampMap(put, PX_ADV.legs[dir][fr], pal, 0, 10, flip);
   });
   pxBlit(spr, p.x, p.y + 2, 0.5, 0.62);
+}
+// 도트 캐릭터 (v250): 모험가와 같은 12칸 몸 틀에 캐릭터마다 색·모자·망토·소품을 얹음. 16×18칸, 몸은 (2,6)부터
+// 스펙: pal (몸 색 바꾸기), under/over: { down|up|side: [[x, y, 줄들]] } (16×18 좌표, side는 오른쪽을 보는 기준)
+const PX_HERO_PAL = { K: "#1a1420", w: "#ffffff", W: "#e8e4dc", g: "#4f9a3a", G: "#8fd16a", r: "#c2304a", R: "#ff5f56", o: "#ffd24a", O: "#c9a227",
+  n: "#6a4a2a", N: "#8a5a2b", m: "#b8bec8", M: "#7a808c", v: "#8a3aa3", V: "#ffd24a", i: "#9fe3ff", f: "#ff9fc0", l: "#f3e2c0", u: "#2f4a8a", z: "#1d1a1a", q: "#5a44d0", Q: "#ffe9a8" };
+const PX_HERO = {
+  gambler: { pal: { h: "#2a2018", H: "#3a2e22", b: "#3fbf7f", B: "#6adca0", c: "#1d1a1a", y: "#ffd24a", p: "#2a2a30" },
+    over: { down: [[4, 2, ["..zzzzzz..", "..zzzzzz..", "..zzzzzz..", "..gggggg..", "zzzzzzzzzz"]], [12, 1, ["ww", "wR", "ww"]]],
+      up: [[4, 2, ["..zzzzzz..", "..zzzzzz..", "..zzzzzz..", "..gggggg..", "zzzzzzzzzz"]]], side: [[4, 2, ["...zzzzzz.", "...zzzzzz.", "...zzzzzz.", "...gggggg.", ".zzzzzzzzz"]]] } },
+  vampire: { pal: { h: "#1a0d12", H: "#3a1a24", s: "#f4e6ee", S: "#f4e6ee", e: "#ff3b3b", b: "#7a1426", B: "#a02038", c: "#1a0d12", y: "#c9a227", p: "#1a0d12" },
+    under: { down: [[1, 11, ["K............K", "Kr..........rK", "Kr..........rK", "Kr..........rK", "Kr..........rK"]]], side: [[2, 11, ["KK", "KrK", "KrrK", "KrrK", "KrrK", ".KKK"]]] },
+    over: { up: [[3, 12, ["KKKKKKKKKK", "KrrrrrrrrK", "KrrrrrrrrK", "KrrrrrrrrK", "KKKKKKKKKK"]]] } },
+  archer: { pal: { h: "#3d6b2a", H: "#5a8a3a", b: "#8fd16a", B: "#b0e890", c: "#3d6b2a", y: "#7a4a22", p: "#5a4a2a" },
+    under: { down: [[11, 8, ["l", "N", "N"]]], side: [[3, 9, [".l.", "lll", "NN.", "NN.", "NN.", "NN."]]] },
+    over: { up: [[9, 9, ["lll", "NN.", "NN.", "NN.", "NN."]]], side: [[13, 10, [".n", "n.", "n.", "n.", "n.", ".n"]]] } },
+  knight: { pal: { h: "#aab2bf", H: "#d0d6e0", s: "#f0d8c0", b: "#9aa3b5", B: "#c8ced8", c: "#2f4a8a", y: "#c9a227", p: "#5a6070", k: "#3a3e48" },
+    under: { up: [] },
+    over: { down: [[7, 3, ["rr", "rr", ".r"]], [5, 10, ["m", ".", "."]], [10, 10, ["m"]], [0, 12, [".mmm.", "mmuum", "muuum", "mmuum", ".mmm."]]],
+      up: [[7, 3, ["rr", "rr", "r."]], [3, 12, ["uuuuuuuuuu", "uuuuuuuuuu", "uuuuuuuuuu", "uuuuuuuuuu"]]],
+      side: [[8, 3, ["rr", ".rr", "..r"]], [11, 12, [".mmm", "mmuu", "muuu", "mmuu", ".mmm"]]] } },
+  rogue: { pal: { h: "#26303a", H: "#3a4654", b: "#5b6b7a", B: "#7a8a9a", c: "#26303a", y: "#3a2a1a", p: "#2a3038" },
+    over: { down: [[4, 10, ["KKwKKwKK"]]], side: [[9, 10, ["KKw"]]], up: [[3, 12, ["KKKKKKKKKK", ".KKKKKKKK.", "..KKKKKK.."]]] } },
+  herbalist: { pal: { h: "#6b4a2a", H: "#8a6a3a", b: "#7fbf5a", B: "#a0d880", c: "#4f7a3a", y: "#8a5a2b", p: "#4a3a2a" },
+    over: { down: [[4, 5, [".GgfGgG.", "g......g"]]], up: [[4, 5, [".GgGgGg.", "g......g"]]], side: [[5, 5, ["GgfGgG", "g....."]]] } },
+  berserker: { pal: { h: "#e06a2a", H: "#ff9a4a", b: "#d0583a", B: "#e88060", c: "#ffd2a6", y: "#6a4a2a", p: "#5a3a2a" },
+    under: { down: [[2, 9, ["mm..........mm", ".mn........nm.", "..n........n.."]]] },
+    over: { down: [[5, 4, ["h.h..h", "hhhhhh"]], [4, 8, ["rrrrrrrr"]]], up: [[5, 4, ["h.h..h", "hhhhhh"]], [4, 8, ["rrrrrrrr"]], [2, 9, ["mm........mm", "mmn......nmm", "...nnnnnn...", "............"]]],
+      side: [[5, 4, ["h.h..h", "hhhhhh"]], [5, 8, ["rrrrrrr"]], [2, 9, ["mm", "mn", ".n", "..n"]]] } },
+  stormcaller: { pal: { h: "#1f3a66", H: "#2f5a96", b: "#5aa0e8", B: "#8ac0ff", c: "#1f3a66", y: "#ffe066", p: "#1f2a44" },
+    over: { down: [[7, 0, [".oo", "oo.", ".oo", "oo."]]], up: [[7, 0, [".oo", "oo.", ".oo", "oo."]]], side: [[8, 0, [".oo", "oo.", ".oo", "oo."]]] } },
+  alchemist: { pal: { h: "#8a5a2a", H: "#aa7a3a", b: "#d4a84a", B: "#ecc870", c: "#8a5a2a", y: "#5a3a1a", p: "#4a3a2a" },
+    over: { down: [[4, 9, ["nnn.nnn.", "nin.nin."]], [1, 13, ["l..........l", "g..........f", "g..........f"]]], up: [[4, 9, ["n......n"]], [1, 13, ["l..........l", "g..........f", "g..........f"]]],
+      side: [[9, 9, ["nnn", "nin"]], [5, 13, ["l", "g", "g"]]] } },
+  demon: { pal: { h: "#3a1340", H: "#5a2060", s: "#a85ac0", S: "#a85ac0", e: "#ffd24a", b: "#8a3aa3", B: "#b05ac8", c: "#3a1340", y: "#ffd24a", p: "#2a0e30" },
+    under: { down: [[12, 14, ["vv", ".vv", "..v"]]], side: [[0, 13, ["v...", ".vv.", "...v"]]] },
+    over: { down: [[4, 3, ["l......l", "ll....ll", ".l....l."]]], up: [[4, 3, ["l......l", "ll....ll", ".l....l."]], [7, 16, ["vv", "v."]]], side: [[6, 3, [".l..l", "ll.ll", "l..l."]]] } },
+  angel: { pal: { h: "#ffe08a", H: "#fff3c0", b: "#fff6c8", B: "#ffffff", c: "#e8dfc0", y: "#ffd24a", p: "#f0e8d0", k: "#c9a227" },
+    under: { down: [[0, 10, ["ww............ww", "wWw..........wWw", "wWw..........wWw", ".ww..........ww."]]], side: [[1, 10, ["www", "wWww", "wWWw", ".www"]]] },
+    over: { down: [[5, 2, [".oooo.", "o....o", ".oooo."]]], up: [[5, 2, [".oooo.", "o....o", ".oooo."]], [0, 10, ["ww............ww", "wWww........wwWw", "wWWw........wWWw", ".www........www."]]],
+      side: [[6, 2, [".oooo.", "o....o", ".oooo."]]] } },
+  trickster: { pal: { h: "#8a3aa3", H: "#ffd24a", b: "#e0a0ff", B: "#f0c8ff", c: "#8a3aa3", y: "#ffd24a", p: "#5a2a6a" },
+    over: { down: [[1, 2, ["O............O", ".vv........VV.", "..vvvv..VVVV..", "...vvvvVVVV...", "....llllll...."]]], up: [[1, 2, ["O............O", ".VV........vv.", "..VVVV..vvvv..", "...VVVVvvvv...", "....llllll...."]]],
+      side: [[2, 2, ["O..........", ".vv.....VVO", "..vvvvVVV..", "...vvvVVV..", "....lllll.."]]] } },
+  dore: { pal: { h: "#ffd24a", H: "#fff3a0", b: "#c98a3a", B: "#e0a860", c: "#6a4a2a", y: "#3a2a1a", p: "#4a3a2a", k: "#2a1e16" },
+    over: { down: [[4, 4, ["..hhhh..", ".hhwwhh.", "hhhhhhhh"]], [5, 11, ["WWWWWW", ".WWWW."]]], up: [[4, 4, ["..hhhh..", ".hhhhhh.", "hhhhhhhh"]]],
+      side: [[5, 4, ["..hhhh.", ".hhhhww", "hhhhhhh"]], [9, 11, ["WWW", ".WW"]], [12, 9, ["mmm", ".n.", ".n.", ".n.", ".n."]]] } },
+  archmage: { pal: { h: "#e8e4ff", H: "#ffffff", b: "#8f7cff", B: "#b0a0ff", c: "#2a1f5c", y: "#ffd24a", p: "#2a1f5c" },
+    over: { down: [[3, 0, [".......qq.", "......qq..", ".....qqq..", "....qqoq..", "...qqqqqq.", "qqqqqqqqqq"]]], up: [[3, 0, [".......qq.", "......qq..", ".....qqq..", "....qqqq..", "...qqqqqq.", "qqqqqqqqqq"]]],
+      side: [[4, 0, [".......qq", "......qq.", ".....qqq.", "....qqoq.", "...qqqqqq", "qqqqqqqqqq"]]] } },
+  dragonSlayer: { pal: { h: "#8a8f99", H: "#b0b6c0", e: "#ffb347", b: "#d0443a", B: "#e86a5a", c: "#5e160c", y: "#3a2a1a", p: "#3a2a2a", k: "#2a1e16" },
+    under: { down: [[1, 12, ["r............r", "r............r", "rr..........rr", ".r..........r."]]] },
+    over: { down: [[2, 3, ["l..........l", "ll........ll", ".ll......ll."]]], up: [[2, 3, ["l..........l", "ll........ll", ".ll......ll."]], [3, 12, ["rrrrrrrrrr", "rrrrrrrrrr", "rrrrrrrrrr", ".rrrrrrrr."]], [4, 8, ["m.......", ".m......", "..m.....", "...mm...", "....mm..", ".....m.."]]],
+      side: [[4, 3, ["l.....", "ll....", ".ll..."]], [2, 11, ["rr", "rr", "rr", "rr", ".r"]], [2, 6, ["m.", "m.", ".m", ".m", ".m"]]] } },
+  hypernova: { pal: { h: "#ff9fe0", H: "#ffd6f2", e: "#ff4fb8", b: "#ff9fe0", B: "#ffd6f2", c: "#d060b0", y: "#ffffff", p: "#8a3a7a" },
+    over: { down: [[4, 3, ["f..f..f.", "ffwfwwff"]]], up: [[4, 3, ["f..f..f.", "ffwfwwff"]]], side: [[5, 3, ["f..f..f", "ffwfwff"]]] } },
+  painter: { pal: { h: "#6a4a2a", H: "#8a6a3a", b: "#f4ead8", B: "#ffffff", c: "#ffd08a", y: "#c8402a", p: "#5a4a3a" },
+    over: { down: [[3, 4, ["...rrrr...", ".rrrrrrrr.", "rrrrrrrrr."]]], up: [[3, 4, ["...rrrr...", ".rrrrrrrr.", "rrrrrrrrr."]]],
+      side: [[4, 4, ["..rrrr..", ".rrrrrrr", "rrrrrrr."]], [13, 9, ["R", "n", "n", "n", "n"]]] } },
+};
+function pxHero(key, p, t, hurt) {
+  const H = PX_HERO[key], a = p.aim || 0, cx = Math.cos(a), cy = Math.sin(a);
+  const dir = Math.abs(cx) > Math.abs(cy) * 1.1 ? "side" : cy > 0 ? "down" : "up", flip = dir === "side" && cx < 0;
+  const moving = p._pxlx !== undefined && Math.hypot(p.x - p._pxlx, p.y - p._pxly) > 0.2;
+  p._pxlx = p.x; p._pxly = p.y;
+  const fr = moving ? Math.floor(t * 8) % 2 : 0;
+  const spr = pxSpr(`hero:${key}:${dir}:${flip ? 1 : 0}:${fr}:${hurt ? 1 : 0}`, 16, 18, (g, put) => {
+    let pal = { ...PX_ADV.pal, ...PX_HERO_PAL, ...H.pal }; if (!H.pal.S) pal.S = pal.s; if (!H.pal.C) pal.C = pal.c;
+    if (hurt) pal = Object.fromEntries(Object.keys(pal).map(k => [k, "#ffffff"]));
+    const P = (x, y, c) => put(flip ? 15 - x : x, y, c);
+    const lay = L => (L && L[dir] || []).forEach(([x, y, rows]) => pxStampMap(P, rows, pal, x, y));
+    lay(H.under);
+    pxStampMap(P, PX_ADV[dir].map(r => r.replace(/с/g, "c")), pal, 2, 6);
+    pxStampMap(P, PX_ADV.legs[dir][fr], pal, 2, 16);
+    lay(H.over);
+  });
+  pxBlit(spr, p.x, p.y + 2, 0.5, (6 + 12 * 0.62) / 18);
+  if (key === "hypernova") { ctx.fillStyle = "#ffd6f2";   // 주위를 도는 작은 별 셋
+    for (let i = 0; i < 3; i++) { const a2 = t * 2.2 + i * Math.PI * 2 / 3; ctx.fillStyle = i ? "#ffffff" : "#ffd24a";
+      ctx.fillRect(Math.round((p.x + Math.cos(a2) * 20) / 2) * 2, Math.round((p.y + Math.sin(a2) * 20) / 2) * 2, 2, 2); } }
 }
 // 초원 바닥: 풀 4단계 점 무늬, 풀포기, 꽃, 돌, 가장자리 덤불
 const PX_FLOOR = {
@@ -13541,6 +13620,7 @@ function draw() {
   ctx.stroke();
   }
   if (PX() && r.charKey === "adventurer") pxAdventurer(p, t, p.hurt > 0);   // 도트 모험가 (v241)
+  else if (PX() && PX_HERO[r.charKey]) pxHero(r.charKey, p, t, p.hurt > 0);   // 도트 캐릭터 (v250)
   else drawCharacter(ctx, r.charKey, p.x, p.y, P_R, p.aim, t, p.hurt > 0);
   }
   if (p.frozen > 0) {
