@@ -1132,7 +1132,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v243";
+const GAME_VERSION = "v244";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1816,17 +1816,18 @@ const PX_DRAW = { slime: (m, t) => pxSlime(m, t, false), slimeKing: (m, t) => px
 // ── 도트 그림 v242: 월드1 나머지 사냥터 (동굴·화산·숲·빙원·묘지·봉우리·지옥·둥지) ──
 // 몹 그림 도구: 좌표는 몹 반지름 r = 1 기준, 오른쪽을 보고 그린다 (왼쪽을 보면 뒤집는다). 빛은 왼쪽 위
 const pxTones = c => [pxMix(c, "#ffffff", .55), c, pxMix(c, "#000000", .7), pxMix(c, "#000000", .45)];
-function pxKit(put, w, h, Q, ox, oy, flip, flash) {
+function pxKit(put, w, h, Q, ox, oy, flip, flash, rot = 0) {
+  const co = Math.cos(rot), si = Math.sin(rot), T = (x, y) => [ox + (x * co - y * si) * Q, oy + (x * si + y * co) * Q];
   const P = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (c && x >= 0 && y >= 0 && x < w && y < h) put(flip ? w - 1 - x : x, y, flash ? pxMix(c, "#ffffff", .25) : c); };
   const X = x => ox + x * Q, Y = y => oy + y * Q;
   const sh = (c, l) => { const T = pxTones(c); return l > .6 ? T[0] : l < -.55 ? T[3] : l < -.12 ? T[2] : T[1]; };
   const k = {
     P, X, Y, Q,
     e(x, y, rx, ry, c, flat) {   // 타원
-      const cx = X(x), cy = Y(y), ax = Math.max(.7, rx * Q), ay = Math.max(.7, ry * Q);
-      for (let j = Math.floor(cy - ay); j <= Math.ceil(cy + ay); j++) for (let i = Math.floor(cx - ax); i <= Math.ceil(cx + ax); i++) {
-        const dx = (i + .5 - cx) / ax, dy = (j + .5 - cy) / ay; if (dx * dx + dy * dy > 1) continue;
-        P(i, j, flat ? c : sh(c, -dx * .45 - dy));
+      const [cx, cy] = T(x, y), ax = Math.max(.7, rx * Q), ay = Math.max(.7, ry * Q), ex = rot ? Math.max(ax, ay) : 0;
+      for (let j = Math.floor(cy - (ex || ay)); j <= Math.ceil(cy + (ex || ay)); j++) for (let i = Math.floor(cx - (ex || ax)); i <= Math.ceil(cx + (ex || ax)); i++) {
+        const sx = i + .5 - cx, sy = j + .5 - cy, dx = (sx * co + sy * si) / ax, dy = (-sx * si + sy * co) / ay; if (dx * dx + dy * dy > 1) continue;
+        P(i, j, flat ? c : sh(c, rot ? -sx / ex * .45 - sy / ex : -dx * .45 - dy));
       }
     },
     b(x, y, bw, bh, c, rad = 0, flat) {   // 둥근 네모
@@ -1839,7 +1840,7 @@ function pxKit(put, w, h, Q, ox, oy, flip, flash) {
       }
     },
     p(pts, c, flat) {   // 다각형
-      const q = pts.map(([a, b2]) => [X(a), Y(b2)]), xs = q.map(v => v[0]), ys = q.map(v => v[1]);
+      const q = pts.map(([a, b2]) => T(a, b2)), xs = q.map(v => v[0]), ys = q.map(v => v[1]);
       const x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs)), y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
       for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
         const px = i + .5, py = j + .5; let inn = false;
@@ -1853,21 +1854,22 @@ function pxKit(put, w, h, Q, ox, oy, flip, flash) {
       }
     },
     l(x0, y0, x1, y1, c, th = 1) {   // 선 (th: 굵기 칸)
-      const a = [X(x0), Y(y0)], b2 = [X(x1), Y(y1)], n = Math.max(1, Math.ceil(Math.max(Math.abs(b2[0] - a[0]), Math.abs(b2[1] - a[1]))));
+      const a = T(x0, y0), b2 = T(x1, y1), n = Math.max(1, Math.ceil(Math.max(Math.abs(b2[0] - a[0]), Math.abs(b2[1] - a[1]))));
       for (let s = 0; s <= n; s++) { const px = a[0] + (b2[0] - a[0]) * s / n, py = a[1] + (b2[1] - a[1]) * s / n;
         for (let i = 0; i < th; i++) for (let j = 0; j < th; j++) P(Math.floor(px) + i, Math.floor(py) + j, c); }
     },
-    d(x, y, c, s = 1) { const px = Math.floor(X(x)), py = Math.floor(Y(y)); for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) P(px + i, py + j, c); },
-    map(rows, pal, x, y) { const px = Math.round(X(x)), py = Math.round(Y(y)); rows.forEach((row, j) => [...row].forEach((ch, i) => P(px + i, py + j, pal[ch]))); },
+    d(x, y, c, s = 1) { const [tx, ty] = T(x, y), px = Math.floor(tx), py = Math.floor(ty); for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) P(px + i, py + j, c); },
+    map(rows, pal, x, y) { const [tx, ty] = T(x, y), px = Math.round(tx), py = Math.round(ty); rows.forEach((row, j) => [...row].forEach((ch, i) => P(px + i, py + j, pal[ch]))); },
   };
   return k;
 }
 // box: 그림이 들어갈 범위 [x0,y0,x1,y1] (r 기준). o.sym: 좌우 대칭이라 뒤집지 않음, o.rate: 초당 장면 수, o.st: 상태(창 휘두름 등)
 function pxMob(m, t, id, box, paint, o = {}) {
-  const r = m.r, Q = r * (o.q || .55), flash = m.flash > 0, flip = !o.sym && Math.cos(m.face || 0) < 0;
+  const r = m.r, Q = r * (o.q || .55), flash = m.flash > 0, flip = !o.sym && !o.rot && Math.cos(m.face || 0) < 0;
+  const di = o.rot ? ((Math.round((m.face || 0) / (Math.PI / 8)) % 16) + 16) % 16 : 0, rot = di * Math.PI / 8;
   const fr = ((Math.floor(t * (o.rate || 6) + (m.phase || 0) * 3) % 2) + 2) % 2;
   const w = Math.ceil((box[2] - box[0]) * Q) + 1, h = Math.ceil((box[3] - box[1]) * Q) + 1, ox = -box[0] * Q, oy = -box[1] * Q;
-  const spr = pxSpr(`${id}:${m.color}:${r}:${fr}:${flip ? 1 : 0}:${flash ? 1 : 0}:${o.st || ""}`, w, h, (g, put) => paint(pxKit(put, w, h, Q, ox, oy, flip, flash), fr));
+  const spr = pxSpr(`${id}:${m.color}:${r}:${fr}:${flip ? 1 : 0}:${flash ? 1 : 0}:${o.st || ""}:${di}`, w, h, (g, put) => paint(pxKit(put, w, h, Q, ox, oy, flip, flash, rot), fr));
   const sx = (flip ? w - ox : ox) + 1;
   ctx.drawImage(spr, Math.round(m.x / 2 - sx) * 2, Math.round((m.y - (m.lift || 0)) / 2 - oy - 1) * 2, spr.width * 2, spr.height * 2);
 }
@@ -1890,43 +1892,65 @@ function pxGolem(m, t, ice) {
   }, { sym: true, rate: 4, st: (angry ? "a" : "") + ex });
 }
 
-// 드래곤 (옆모습): 화염·얼음·번개·킹·새끼 용이 같은 틀에 색만 바꿔 씀
+// 드래곤 (위에서 내려다본 모습, 바라보는 방향으로 16방향 회전): 화염·얼음·번개·킹(머리 셋)·새끼 용
+const PX_JAW = { breathPrep: 0, breath: 0, frostPrep: 2, frost: 2, boltPrep: 1, boltBreath: 1 };
 function pxDragon(m, t, id, pal, o = {}) {
-  pxMob(m, t, id, [-2.7, -2.25, 2.35, 1.2], (k, fr) => {
-    const c = m.color, mem = pal.membrane, dk = pal.dark, up = fr === 0, hs = o.baby ? 1.3 : 1;
-    const wing = (dx, dy, col) => {
-      const pts = up ? [[.3, -.4], [.05, -2.0], [-.55, -1.65], [-1.1, -1.25], [-1.45, -.6], [-.4, -.3]]
-                     : [[.3, -.4], [-.1, .45], [-.6, .3], [-1.1, .1], [-1.5, -.25], [-.4, -.3]];
-      const q = pts.map(([a, b]) => [a + dx, b + dy]);
-      k.p(q, col);
+  const open = o.baby ? m.atk > 0 || m.blast > 0 : m.mode in PX_JAW || m.mode === "triCharge" || m.mode === "triFire";
+  const lash = m.mode === "tailWind" ? -1 : m.mode === "tailHit" ? 1 : 0;
+  pxMob(m, t, id, [-2.8, -2.8, 2.8, 2.8], (k, fr) => {
+    const c = m.color, mem = pal.membrane, dk = pal.dark, hs = o.baby ? 1.35 : 1;
+    // 날개: 양옆으로 펼침, 날갯짓 2장 (브레스 중엔 뒤로 접음)
+    const span = open ? .75 : fr ? .78 : 1;
+    for (const s2 of [-1, 1]) {
+      const q = [[.3, .32], [.05, 2.3], [-.55, 2.05], [-1.05, 1.55], [-1.15, .85], [-.75, .4]].map(([x, y]) => [x - (open ? .25 * (y / 2) : 0), s2 * y * span]);
+      k.p(q, mem);
       for (let i = 2; i <= 4; i++) k.l(q[0][0], q[0][1], q[i][0], q[i][1], dk);
       k.l(q[0][0], q[0][1], q[1][0], q[1][1], pxMix(c, "#000000", .7), 1);
-    };
-    wing(.35, -.12, pxMix(mem, "#000000", .7));   // 먼 날개
-    const tw = fr ? .12 : -.12;
-    k.p([[-.75, -.25], [-1.6, -.05 + tw], [-2.35, .05 - tw], [-2.3, .22 - tw], [-1.6, .2 + tw], [-.75, .3]], c);
-    k.p([[-2.25, -.05 - tw], [-2.65, .12 - tw], [-2.25, .35 - tw]], dk);   // 꼬리 끝
-    k.e(-.55, .5, .3, .35, pxMix(c, "#000000", .75)); k.e(.5, .55, .24, .3, pxMix(c, "#000000", .75));   // 먼 다리
-    k.e(0, 0, 1.0, .58, c);
-    k.e(.15, .25, .72, .26, pal.belly);
-    k.p([[.55, -.35], [1.25, -.95 * hs], [1.55, -.7 * hs], [.95, -.05]], c);   // 목
-    k.e(1.55, -.82 * hs, .42 * hs, .3 * hs, c);
-    k.p([[1.75, -.98 * hs], [2.2, -.78 * hs], [2.15, -.6 * hs], [1.7, -.58 * hs]], c);   // 주둥이
-    k.p([[1.4, -1.0 * hs], [.95, -1.45 * hs], [1.2, -1.02 * hs]], pal.horn); k.p([[1.6, -1.05 * hs], [1.3, -1.5 * hs], [1.45, -1.02 * hs]], pal.horn);
-    k.d(1.62, -.92 * hs, pal.eye, m.r >= 24 ? 2 : 1); k.d(2.05, -.78 * hs, dk);
-    k.d(1.85, -.58 * hs, "#ffffff"); k.d(2.0, -.6 * hs, "#ffffff");
-    for (let i = 0; i < 4; i++) k.p([[-.6 + i * .32, -.52 + i * .02], [-.5 + i * .32, -.78], [-.38 + i * .32, -.52]], dk);   // 등 가시
-    k.e(-.5, .62, .3, .3, c); k.e(.55, .66, .24, .25, c);
-    k.b(-.75, .82, .45, .12, dk, 0, 1); k.b(.38, .84, .38, .12, dk, 0, 1);
-    wing(0, 0, mem);
-    if (o.crown) k.map(["y.y.y.y", "yYyyyYy", "yRyByRy", "ooooooo"], { y: "#ffd24a", Y: "#fff3a0", o: "#c7861d", R: "#ff5f56", B: "#5aa8ff" }, 1.25, -1.2 * hs - 4 / k.Q);
-    if (o.bolt) {
-      const s = fr ? 1 : -1;
-      k.l(-1.9, -1.4, -1.6, -1.1 + s * .1, "#fff3b0"); k.l(-1.6, -1.1 + s * .1, -1.85, -.8, "#fff3b0");
-      k.l(1.0, .9, 1.35, .7 - s * .1, "#fff3b0"); k.l(1.35, .7 - s * .1, 1.2, .45, "#fff3b0");
-      k.l(-.3, -1.9, 0, -1.65, "#ffffff");
     }
-  }, { rate: o.baby ? 9 : 5, st: id });
+    // 꼬리
+    const tw = (fr ? .18 : -.18) + lash * .9;
+    k.p([[-.7, -.28], [-1.4, -.18 + tw * .5], [-2.15, tw - .08], [-2.15, tw + .08], [-1.4, .18 + tw * .5], [-.7, .28]], c);
+    k.p([[-2.05, tw - .25], [-2.6, tw], [-2.05, tw + .25]], dk);
+    // 다리 4개 (몸 아래로 살짝 보임)
+    for (const [x, y] of [[.45, .55], [.45, -.55], [-.45, .58], [-.45, -.58]]) { k.e(x, y, .2, .16, pxMix(c, "#000000", .75)); k.d(x + .18, y + (y > 0 ? .1 : -.14), pal.horn); }
+    const heads = o.three ? [[-.78, "#e8442a", DRAGON_FIRE], [0, "#f2d14a", DRAGON_THUNDER], [.78, "#7fc8f0", DRAGON_ICE]].map(([a2, col, hp], i) => [.45 + Math.cos(a2) * 1.3, Math.sin(a2) * 1.3, a2 * .55, col, hp, i])
+                          : [[1.4, 0, 0, c, pal, -1]];
+    for (const [hx, hy, ang, col] of heads) k.l(.5, 0, hx - Math.cos(ang) * .2, hy - Math.sin(ang) * .2, col, Math.max(2, Math.round(k.Q * (o.three ? .22 : .34))));   // 목
+    k.e(0, 0, 1.0, .6, c);
+    k.l(-.85, 0, .7, 0, dk);   // 등줄기
+    for (let i = 0; i < 4; i++) { const x = -.6 + i * .42; k.l(x, -.1, x + .1, 0, dk); k.l(x, .1, x + .1, 0, dk); }
+    const head = (hx, hy, ang, col, hp, jaw, crown) => {
+      const ca = Math.cos(ang), sa = Math.sin(ang), at = (d, e) => [hx + ca * d - sa * e, hy + sa * d + ca * e];
+      k.p([at(-.08, -.16), at(-.45, -.42 * hs), at(-.02, -.06)], hp.horn); k.p([at(-.08, .16), at(-.45, .42 * hs), at(-.02, .06)], hp.horn);
+      k.e(hx, hy, (o.three ? .3 : .36) * hs, (o.three ? .25 : .3) * hs, col);
+      if (jaw) {   // 입 벌림: 위·아래 턱이 갈라지고 안쪽이 빛남
+        k.p([at(.15, -.22 * hs), at(.62 * hs, -.24 * hs), at(.6 * hs, -.08), at(.18, -.02)], col);
+        k.p([at(.15, .22 * hs), at(.62 * hs, .24 * hs), at(.6 * hs, .08), at(.18, .02)], col);
+        k.p([at(.2, -.05), at(.62 * hs, -.08), at(.62 * hs, .08), at(.2, .05)], hp.eye);
+        const [mx, my] = at(.66 * hs, 0); k.e(mx - (hx - hx), my - (hy - hy), .1, .1, "#ffffff", 1);
+      } else k.p([at(.15, -.18 * hs), at(.6 * hs, -.1), at(.6 * hs, .1), at(.15, .18 * hs)], col);
+      const e1 = at(.12, -.17 * hs), e2 = at(.12, .17 * hs); k.d(e1[0], e1[1], hp.eye); k.d(e2[0], e2[1], hp.eye);
+      if (crown) { const cr = at(-.1, 0); k.e(cr[0], cr[1], .16, .16, "#ffd24a"); k.d(cr[0], cr[1], "#ff5f56"); }
+    };
+    // 킹 드래곤: 화염(왼쪽)·번개(가운데)·얼음(오른쪽) 머리 셋, 쏘는 머리만 입을 벌림
+    const act = PX_JAW[m.mode], all = m.mode === "aim" || m.mode === "triCharge" || m.mode === "triFire";
+    for (const [hx, hy, ang, col, hp, i] of heads) head(hx, hy, ang, col, hp, i < 0 ? open : act === i || all, i === 1);
+  }, { rot: true, rate: o.baby ? 9 : 5, st: id + (open ? "o" : "") + lash });
+}
+// 불도마뱀 (위에서 본 모습, 회전)
+function pxLizard(m, t) {
+  pxMob(m, t, "liz", [-2.3, -2.3, 2.3, 2.3], (k, fr) => {
+    const c = m.color, leg = "#b8461d", w = fr ? .22 : -.22;
+    k.p([[-.75, -.25], [-1.4, -.12 - w * .5], [-2.15, -w], [-2.15, -w + .1], [-1.4, .12 - w * .5], [-.75, .25]], c);
+    for (const [x, y, s2] of [[.5, -.5, 1], [.5, .5, -1], [-.45, -.5, -1], [-.45, .5, 1]]) {
+      const fx = x + s2 * w * .6;
+      k.l(x * .6, y * .6, fx, y * 1.25, leg, 2); k.d(fx + .1, y * 1.3, leg, 2);
+    }
+    k.e(0, 0, 1.0, .5, c);
+    k.e(1.0, 0, .48, .36, c);
+    k.d(-.35, -.2, "#ffd24a", 2); k.d(.15, .15, "#ffd24a", 2); k.d(-.7, .05, "#ffd24a");
+    k.d(1.12, -.24, "#16130f", m.r >= 13 ? 2 : 1); k.d(1.12, .14, "#16130f", m.r >= 13 ? 2 : 1);
+  }, { rot: true, rate: 8 });
 }
 
 // 기사 (숲의 기사·거대 방패기사)
@@ -1966,22 +1990,11 @@ const PX_MOBS = {
   }, { sym: true, rate: 8 }),
   golem: (m, t) => pxGolem(m, t, false),
   iceGolem: (m, t) => pxGolem(m, t, true),
-  lizard: (m, t) => pxMob(m, t, "liz", [-2.3, -.9, 1.7, 1.0], (k, fr) => {
-    const c = m.color, leg = "#b8461d", far = pxMix(leg, "#000000", .7), w = fr ? .16 : -.16;
-    k.e(.45 + w, .55, .22, .17, far); k.e(-.4 - w, .55, .22, .17, far);
-    k.p([[-.7, -.28], [-1.5, -.05 + w], [-2.15, .12 - w], [-2.1, .26 - w], [-1.5, .2 + w], [-.7, .35]], c);
-    k.e(0, .05, 1.0, .48, c);
-    k.e(.15, .28, .7, .16, pxMix(c, "#ffd24a", .6));
-    k.e(1.0, -.18, .55, .38, c);
-    k.e(.45 - w, .62, .24, .18, leg); k.e(-.4 + w, .62, .24, .18, leg);
-    k.d(-.35, -.18, "#ffd24a", 2); k.d(.2, -.25, "#ffd24a"); k.d(-.8, -.05, "#ffd24a");
-    k.d(1.15, -.36, "#16130f", m.r >= 13 ? 2 : 1);
-    k.l(1.2, -.02, 1.52, -.08, pxMix(c, "#000000", .45));
-  }, { rate: 8 }),
+  lizard: pxLizard,
   dragon: (m, t) => pxDragon(m, t, "drg", DRAGON_FIRE),
   iceDragon: (m, t) => pxDragon(m, t, "idrg", DRAGON_ICE),
   thunderDragon: (m, t) => pxDragon(m, t, "tdrg", DRAGON_THUNDER, { bolt: true }),
-  kingDragon: (m, t) => pxDragon(m, t, "kdrg", { membrane: "#5a3a10", dark: "#3a2508", belly: "#fff0b8", horn: "#fff3d0", eye: "#ff5f56" }, { crown: true }),
+  kingDragon: (m, t) => pxDragon(m, t, "kdrg", { membrane: "#5a3a10", dark: "#3a2508", belly: "#fff0b8", horn: "#fff3d0", eye: "#ff5f56" }, { three: true }),
   whelp: (m, t) => pxDragon(m, t, "whp", { membrane: "#a8401a", dark: "#5e2a0c", belly: "#ffd9a0", horn: "#f3e2c0", eye: "#ffd24a" }, { baby: true }),
   knight: (m, t) => pxKnight(m, t, false),
   giantKnight: (m, t) => pxKnight(m, t, true),
@@ -2133,20 +2146,38 @@ const PX_MOBS = {
 Object.assign(PX_DRAW, PX_MOBS);
 // 공격 예고: 원래 몹 그림 안에 같이 그리던 빨간 범위·조준선·입 빛을 도트 몹에도 (몹 위치로 옮긴 상태, over=그림 위에 그릴 것)
 const pxCone = (m, reach) => { ctx.rotate(m.face || 0); windCone(m, reach); };
-const pxMouth = (m, t, glow, x = 2.15, y = -.72) => { const f = Math.cos(m.face || 0) < 0 ? -1 : 1, g = .5 + .5 * Math.sin(t * 30), q = m.r * 1.1;
-  blob(f * x * q, y * q, m.r * (.18 + .12 * g), m.r * (.18 + .12 * g), `rgba(${glow},${.6 + .4 * g})`); };
+const pxMouth = (m, t, glow, d = 1.75) => { const a = m.face || 0, g = .5 + .5 * Math.sin(t * 30);
+  blob(Math.cos(a) * m.r * d, Math.sin(a) * m.r * d, m.r * (.18 + .12 * g), m.r * (.18 + .12 * g), `rgba(${glow},${.6 + .4 * g})`); };
 const PX_BREATH = ["aim", "breathPrep", "breath", "frostPrep", "frost", "boltPrep", "boltBreath", "summon", "storm", "triCharge", "triFire"];
+// 도트 브레스: 부채꼴을 4×4 칸으로 채우고, 입에서 멀수록·가장자리일수록 어두운 색, 끝은 점점 흩어짐
+const PX_FLAME = { fire: ["#fff3b0", "#ffd24a", "#ff8a3d", "#e8442a", "#8e2416"], ice: ["#ffffff", "#e6fbff", "#9fe3ff", "#5aa8d8", "#2f6f9a"], bolt: ["#ffffff", "#fff3b0", "#ffe066", "#f2b632", "#8a6a10"] };
+function pxFlameCone(x0, y0, dir, len, arc, kind, t) {
+  const C = PX_FLAME[kind] || PX_FLAME.fire, B = 4, f = Math.floor(t * 14);
+  const xs = [x0], ys = [y0];
+  for (let i = 0; i <= 8; i++) { const a = dir - arc + arc * 2 * i / 8; xs.push(x0 + Math.cos(a) * len); ys.push(y0 + Math.sin(a) * len); }
+  const gx0 = Math.floor(Math.min(...xs) / B) * B, gx1 = Math.max(...xs), gy0 = Math.floor(Math.min(...ys) / B) * B, gy1 = Math.max(...ys);
+  for (let gy = gy0; gy < gy1; gy += B) for (let gx = gx0; gx < gx1; gx += B) {
+    const dx = gx + B / 2 - x0, dy = gy + B / 2 - y0, d = Math.hypot(dx, dy); if (d > len || d < 3) continue;
+    let da = Math.atan2(dy, dx) - dir; da = Math.atan2(Math.sin(da), Math.cos(da)); const ea = Math.abs(da) / arc; if (ea > 1) continue;
+    const q = d / len, hsh = (((gx * 73856093) ^ (gy * 19349663) ^ (f * 83492791)) >>> 0) % 1000 / 1000;
+    if (q > .6 && pxBay(gx / B & 3, gy / B & 3) < (q - .6) / .4 * 1.1) continue;
+    const v = q * .7 + ea * ea * .45 + (hsh - .5) * .3 + Math.sin((d - t * 380) / 16) * .07;
+    if (v > 1.05) continue;
+    ctx.fillStyle = C[Math.min(4, Math.max(0, Math.floor(v * 5)))]; ctx.fillRect(gx, gy, B, B);
+  }
+  if (kind === "bolt") { ctx.fillStyle = "#ffffff";
+    for (let k2 = 0; k2 < 3; k2++) for (let d = 6; d < len; d += 4) { const off = Math.sin(t * 40 + k2 * 2 + Math.floor(d / 24)) * arc * d * .8;
+      ctx.fillRect(Math.floor((x0 + Math.cos(dir) * d - Math.sin(dir) * off) / B) * B, Math.floor((y0 + Math.sin(dir) * d + Math.cos(dir) * off) / B) * B, B, B); } }
+}
 const PX_TELE = {
   knight: (m, t, over) => !over && pxCone(m, m.r + P_R + 28),
   skeleton: (m, t, over) => !over && pxCone(m, m.r + P_R + 28),
   drakonid: (m, t, over) => !over && pxCone(m, m.r + P_R + 28),
   grunt: (m, t, over) => !over && pxCone(m, m.r + P_R + 28),
-  whelp: (m, t, over) => { if (over) { if (m.atk > 0) pxMouth(m, t, DRAGON_FIRE.glow, 2.15, -.72 * 1.3); return; }
+  whelp: (m, t, over) => { if (over) { if (m.atk > 0) pxMouth(m, t, DRAGON_FIRE.glow, 1.6); return; }
     const r = m.r; ctx.rotate(m.face || 0);
     if (m.atk > 0) { ctx.fillStyle = "rgba(255,95,86,.2)"; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, WHELP_R, -WHELP_ARC, WHELP_ARC); ctx.closePath(); ctx.fill(); }
-    if (m.blast > 0) { const g = ctx.createRadialGradient(r, 0, 4, r, 0, WHELP_R);
-      g.addColorStop(0, "rgba(255,240,170,.9)"); g.addColorStop(0.5, "rgba(255,140,50,.6)"); g.addColorStop(1, "rgba(220,50,20,0)");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(r, 0); ctx.arc(r, 0, WHELP_R, -WHELP_ARC, WHELP_ARC); ctx.closePath(); ctx.fill(); } },
+    if (m.blast > 0) { ctx.rotate(-(m.face || 0)); pxFlameCone(Math.cos(m.face || 0) * r, Math.sin(m.face || 0) * r, m.face || 0, WHELP_R, WHELP_ARC, "fire", t); } },
   hawk: (m, t, over) => { if (over || m.st !== "aim") return; const r = m.r; ctx.rotate(m.face || 0);
     ctx.strokeStyle = "rgba(255,95,86,.55)"; ctx.lineWidth = r * 1.6; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(190, 0); ctx.stroke(); },
   spark: (m, t, over) => over && m.shootCd < 0.4 && blob(0, 0, m.r * 1.5, m.r * 1.5, "rgba(255,240,140,.25)"),
@@ -2155,7 +2186,7 @@ const PX_TELE = {
   dragon: (m, t, over) => over && PX_BREATH.includes(m.mode) && pxMouth(m, t, DRAGON_FIRE.glow),
   iceDragon: (m, t, over) => over && PX_BREATH.includes(m.mode) && pxMouth(m, t, DRAGON_ICE.glow),
   thunderDragon: (m, t, over) => over && PX_BREATH.includes(m.mode) && pxMouth(m, t, DRAGON_THUNDER.glow),
-  kingDragon: (m, t, over) => over && PX_BREATH.includes(m.mode) && pxMouth(m, t, { breathPrep: DRAGON_FIRE, breath: DRAGON_FIRE, frostPrep: DRAGON_ICE, frost: DRAGON_ICE }[m.mode]?.glow || DRAGON_THUNDER.glow),
+  kingDragon: () => {},
 };
 
 // ── 사냥터 바닥: 공통 틀 (흙 4단계 점 무늬) + 사냥터마다 소품 ──
@@ -8138,6 +8169,7 @@ const BREATH_MODES = { breathPrep: ["fire", true], breath: ["fire", false], fros
 
 function drawBreath(m, t, prep, kind = "fire", dir = m.dir, lenMul = 1) {
   const look = BREATH_LOOK[kind], len = look.len() * lenMul, arc = look.arc();
+  if (PX() && !prep) { pxFlameCone(m.x + Math.cos(dir) * m.r * 1.6, m.y + Math.sin(dir) * m.r * 1.6, dir, len, arc, kind, t); return; }   // 도트 브레스 (v244)
   ctx.save();
   ctx.translate(m.x + Math.cos(dir) * m.r * 1.6, m.y + Math.sin(dir) * m.r * 1.6);
   ctx.rotate(dir);
