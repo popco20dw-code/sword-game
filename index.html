@@ -1132,7 +1132,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v244";
+const GAME_VERSION = "v245";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1937,6 +1937,20 @@ function pxDragon(m, t, id, pal, o = {}) {
     for (const [hx, hy, ang, col, hp, i] of heads) head(hx, hy, ang, col, hp, i < 0 ? open : act === i || all, i === 1);
   }, { rot: true, rate: o.baby ? 9 : 5, st: id + (open ? "o" : "") + lash });
 }
+// 폭풍 매 돌진: 위에서 본 모습, 날개를 뒤로 접은 화살 모양으로 돌진 방향을 향함
+function pxHawkDive(m, t) {
+  pxMob(m, t, "hwkD", [-2.0, -2.0, 2.0, 2.0], (k, fr) => {
+    const c = m.color, dk = pxMix(c, "#000000", .55), wg = pxMix(c, "#ffffff", .85), sp = fr ? .08 : 0;
+    for (let i = 0; i < 3; i++) k.l(-1.2 - i * .25, (i - 1) * .35, -1.75 - i * .1, (i - 1) * .55, "#fff3b0");   // 바람 줄기
+    k.p([[-.6, -.2], [-1.4, -.42], [-1.45, .42], [-.6, .2]], dk);   // 꽁지
+    for (const s2 of [-1, 1]) k.p([[.35, s2 * .22], [-.25, s2 * (1.05 + sp)], [-1.25, s2 * (1.25 + sp)], [-.9, s2 * .75], [-.45, s2 * .3]], wg);
+    for (const s2 of [-1, 1]) k.l(.3, s2 * .25, -1.15, s2 * (1.15 + sp), dk);
+    k.e(0, 0, .78, .36, c);
+    k.e(.72, 0, .3, .26, c);
+    k.p([[.95, -.12], [1.32, 0], [.95, .12]], "#f2c24a");
+    k.d(.8, -.16, "#ffe066"); k.d(.8, .1, "#ffe066");
+  }, { rot: true, rate: 14 });
+}
 // 불도마뱀 (위에서 본 모습, 회전)
 function pxLizard(m, t) {
   pxMob(m, t, "liz", [-2.3, -2.3, 2.3, 2.3], (k, fr) => {
@@ -2047,7 +2061,7 @@ const PX_MOBS = {
       k.d(-.22, -.78, hole, 2); k.d(.18, -.78, hole, 2); k.d(-.18, -.74, "#e6f0ff"); k.d(.22, -.74, "#e6f0ff");
       k.e(.0, -.42, .1, .14, hole, 1);
     }, { rate: 4 }); },
-  hawk: (m, t) => pxMob(m, t, "hwk", [-1.6, -1.55, 1.45, 1.1], (k, fr) => {
+  hawk: (m, t) => m.st === "swoop" ? pxHawkDive(m, t) : pxMob(m, t, "hwk", [-1.6, -1.55, 1.45, 1.1], (k, fr) => {
     const c = m.color, dk = pxMix(c, "#000000", .55), up = fr === 0;
     k.p([[-.65, -.12], [-1.45, -.3], [-1.5, .22], [-.65, .15]], dk);
     k.e(0, 0, .82, .4, c);
