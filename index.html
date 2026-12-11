@@ -1132,7 +1132,7 @@ html.test-mode body { box-shadow: inset 0 4px 0 #3fbf7f; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v240";
+const GAME_VERSION = "v241";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1716,6 +1716,103 @@ function pxRefresh() {
   if (PX()) { pxSetup(); pxWatch(); pxScan(document.body); }
   if (mxCv) mxG = pxCanvasSetup(mxCv, W, MN_H);
 }
+
+// ── 도트 그림: 사냥터별로 직접 찍은 도트 (v241: 초원 — 바닥·슬라임·슬라임 킹·모험가) ──
+// 사냥터 캔버스는 반 해상도라 도트 1칸 = 화면 좌표 2. 그림은 한 번 만들어 저장해 두고 그대로 찍는다
+const pxSprCache = new Map();
+function pxSpr(key, w, h, paint, outline = "#120c08") {
+  if (pxSprCache.has(key)) return pxSprCache.get(key);
+  const c = document.createElement("canvas"); c.width = w + 2; c.height = h + 2;
+  const g = c.getContext("2d"); paint(g, (x, y, col) => { g.fillStyle = col; g.fillRect(x + 1, y + 1, 1, 1); });
+  if (outline) pxQuant(g, w + 2, h + 2, null, outline, 1);
+  pxSprCache.set(key, c); return c;
+}
+const pxBlit = (spr, x, y, ax = 0.5, ay = 0.5) => ctx.drawImage(spr, Math.round(x / 2 - spr.width * ax) * 2, Math.round(y / 2 - spr.height * ay) * 2, spr.width * 2, spr.height * 2);
+const pxStampMap = (put, map, pal, ox = 0, oy = 0, flip = false) => map.forEach((row, y) => [...row].forEach((ch, x) => { const c = pal[ch]; if (c) put(flip ? row.length - 1 - x + ox : x + ox, y + oy, c); }));
+
+// 슬라임: 몸 크기·색에 맞춰 도트로 (위쪽 밝게, 아래 어둡게, 눈은 보는 쪽으로 1칸)
+function pxSlime(m, t, king) {
+  const r = m.r, fr = Math.floor(t * 4 + (m.phase || 0) * 3) % 2, flash = m.flash > 0;
+  const ex = Math.round(Math.cos(m.face || 0)), col = m.color || "#7fd18b";
+  const rx = Math.max(4, Math.round(r * 0.58)) + fr, ry = Math.max(3, Math.round(r * 0.46)) - fr;
+  const ch = king ? (rx >= 10 ? 5 : 2) : 0;
+  const key = `sl:${col}:${rx}:${ry}:${king ? 1 : 0}:${ex}:${flash ? 1 : 0}`;
+  const spr = pxSpr(key, rx * 2 + 1, ry * 2 + 1 + ch, (g, put) => {
+    const L = flash ? "#ffffff" : pxMix(col, "#ffffff", .55), B = flash ? "#ffffff" : col, D = flash ? "#dddddd" : pxMix(col, "#000000", .62), DD = flash ? "#bbbbbb" : pxMix(col, "#000000", .42);
+    const cy = ry + ch;
+    const inside = (x, y) => (x / rx) ** 2 + (y / ry) ** 2 <= 1.02 && y <= ry * 0.62;
+    for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) {
+      if (!inside(x, y)) continue;
+      const l = -x / rx * 0.45 - y / ry;
+      put(x + rx, y + cy, l > .62 ? L : l < -.5 ? DD : l < -.1 ? D : B);
+    }
+    put(Math.round(rx * .45), Math.round(cy - ry * .55), "#ffffff"); put(Math.round(rx * .45) + 1, Math.round(cy - ry * .55), "#ffffff");
+    // 눈: 몸이 클수록 크게 (작은 슬라임 1×2, 킹 2×3 + 눈빛)
+    const ey = Math.round(cy - ry * 0.12), eg = Math.max(2, Math.round(rx * 0.36)), es = rx >= 10 ? 2 : 1, eh = rx >= 10 ? 3 : 2;
+    for (const sx of [-1, 1]) { const x0 = rx + sx * eg + ex - (es > 1 && sx < 0 ? 1 : 0);
+      for (let i = 0; i < es; i++) for (let j = 0; j < eh; j++) put(x0 + i, ey + j, "#16130f");
+      if (es > 1) put(x0, ey, "#ffffff"); }
+    if (king && rx >= 10) for (let i = -2; i <= 2; i++) put(rx + ex + i, ey + eh + 1 + (Math.abs(i) === 2 ? -1 : 0), "#16130f");   // 입
+    if (king) {   // 왕관
+      const big = rx >= 10, map = big ? ["y....y....y", "yy..yYy..yy", "yyy.yyy.yyy", "yyyyyyyyyyy", "yRyyyByyyRy", "ooooooooooo"] : ["y.y.y", "yyyyy", "ooooo"];
+      const x0 = rx - (map[0].length >> 1), y0 = cy - ry - map.length + 2;
+      pxStampMap(put, map, { y: "#ffd24a", Y: "#fff3a0", o: "#c7861d", R: "#ff5f56", B: "#5aa8ff" }, x0, y0);
+    }
+  });
+  pxBlit(spr, m.x, m.y - (m.lift || 0) + r * 0.15, 0.5, (ry + ch + 1) / spr.height);
+}
+// 모험가: 4방향(아래·위·옆), 움직일 때 다리 2장
+const PX_ADV = {
+  pal: { h: "#6a3a1e", H: "#8a5430", s: "#ffd2a6", e: "#1a1420", b: "#3366cc", B: "#5a8cf0", c: "#b8301e", C: "#e04a3a", y: "#c79a3a", p: "#4a3a5a", k: "#2a1e16" },
+  down: ["....hhhh....", "...hHhhhh...", "..hhhhhhhh..", "..hhsssshh..", "..hseSSesh..", "...ssssss...", "..cbbBbbbc..", ".scbbbbbbcs.", ".s.byyyyb.s.", "...bbbbbb..."],
+  up: ["....hhhh....", "...hhhhhh...", "..hhhHhhhh..", "..hhhhhhhh..", "..hhhhhhhh..", "...hhhhhh...", "..cccCcccc..", ".scccccccсs.", ".s.cccccc.s.", "...cccccc..."],
+  side: ["....hhhh....", "...hhhHhh...", "...hhhhhhh..", "...hhhssss..", "...hhsssse..", "....sssss...", "...cbbbbb...", "...cbbBbbs..", "...cbyyyy...", "....bbbb...."],
+  legs: { down: [["...pp..pp...", "...kk..kk..."], ["....pp.pp...", "....kk.kk..."]], up: [["...pp..pp...", "...kk..kk..."], ["...pp.pp....", "...kk.kk...."]], side: [["....p..p....", "...kk.kk...."], ["....pp......", "....kk......"]] }
+};
+PX_ADV.pal.S = PX_ADV.pal.s;
+function pxAdventurer(p, t, hurt) {
+  const a = p.aim || 0, cx = Math.cos(a), cy = Math.sin(a);
+  const dir = Math.abs(cx) > Math.abs(cy) * 1.1 ? "side" : cy > 0 ? "down" : "up", flip = dir === "side" && cx < 0;
+  const moving = p._pxlx !== undefined && Math.hypot(p.x - p._pxlx, p.y - p._pxly) > 0.2;
+  p._pxlx = p.x; p._pxly = p.y;
+  const fr = moving ? Math.floor(t * 8) % 2 : 0;
+  const spr = pxSpr(`adv:${dir}:${flip ? 1 : 0}:${fr}:${hurt ? 1 : 0}`, 12, 12, (g, put) => {
+    const pal = hurt ? Object.fromEntries(Object.keys(PX_ADV.pal).map(k => [k, "#ffffff"])) : PX_ADV.pal;
+    pxStampMap(put, PX_ADV[dir].map(r => r.replace(/с/g, "c")), pal, 0, 0, flip);
+    pxStampMap(put, PX_ADV.legs[dir][fr], pal, 0, 10, flip);
+  });
+  pxBlit(spr, p.x, p.y + 2, 0.5, 0.62);
+}
+// 초원 바닥: 풀 4단계 점 무늬, 풀포기, 꽃, 돌, 가장자리 덤불
+const PX_FLOOR = {
+  field(z) {
+    const c = document.createElement("canvas"); c.width = W / 2; c.height = H / 2;
+    const g = c.getContext("2d"), w = c.width, h = c.height, put = (x, y, col) => { g.fillStyle = col; g.fillRect(x | 0, y | 0, 1, 1); };
+    const R = seeded(77), g0 = "#407c37", g1 = "#4a883e", g2 = "#549646", g3 = "#3a7232";
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const n = (Math.sin(x * .13 + y * .05) + Math.sin(x * .04 - y * .11) + Math.sin((x - y) * .21) * .5) / 2.5 + .5 + (R() - .5) * .12;
+      put(x, y, n > .66 + pxBay(x, y) * .14 ? g2 : n > .48 + pxBay(x, y) * .1 ? g1 : n < .28 + pxBay(x, y) * .1 ? g3 : g0);
+    }
+    for (let i = 0; i < 6; i++) {   // 흙길 조각
+      const px = 30 + R() * (w - 60), py = 30 + R() * (h - 60), rx = 6 + R() * 8, ry = 3 + R() * 4;
+      for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) { const q = (x / rx) ** 2 + (y / ry) ** 2; if (q <= 1) put(px + x, py + y, q > .7 ? (pxBay(x, y) < .5 ? "#6a5a32" : null) || g0 : q > .4 ? "#7a6a3a" : "#8a7a48"); }
+    }
+    for (let i = 0; i < 140; i++) { const x = R() * w | 0, y = R() * h | 0; put(x, y, g3); put(x - 1, y - 1, g3); put(x + 1, y - 1, g3); put(x, y - 2, "#7ac05a"); }
+    for (let i = 0; i < 26; i++) { const x = 6 + R() * (w - 12) | 0, y = 6 + R() * (h - 12) | 0, col = ["#ffffff", "#fff3a0", "#ff9ac8"][i % 3];
+      for (const [a, b] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) put(x + a, y + b, col); put(x, y, "#f2b632"); }
+    for (let i = 0; i < 10; i++) { const x = R() * w | 0, y = R() * h | 0;
+      [[0, 0, "#8a8a80"], [1, 0, "#8a8a80"], [-1, 0, "#6a6a62"], [0, -1, "#b0b0a6"], [1, 1, "#4a4a44"], [0, 1, "#5a5a52"]].forEach(([a, b, cc]) => put(x + a, y + b, cc)); }
+    const bush = (bx, by, r) => { for (let y = -r - 1; y <= r + 1; y++) for (let x = -r - 1; x <= r + 1; x++) { const d = Math.hypot(x, y * 1.1);
+      if (d <= r) { const l = (-x - y * 1.4) / r; put(bx + x, by + y, l > .9 ? "#7ac05a" : l > .1 ? "#4f9a3f" : l > -.7 ? "#3a7a32" : "#2a5a28"); }
+      else if (d <= r + 1) put(bx + x, by + y, "#16260f"); } };
+    for (let y = -4; y < h + 8; y += 9) { bush(2 + R() * 6, y + R() * 4, 6 + R() * 3); bush(w - 3 - R() * 6, y + R() * 4, 6 + R() * 3); }
+    for (let x = 10; x < w - 10; x += 12) { bush(x + R() * 6, 1 + R() * 3, 5 + R() * 2); bush(x + R() * 6, h - 2 - R() * 3, 5 + R() * 2); }
+    return c;
+  }
+};
+const pxFloorCache = {};
+const pxFloor = z => pxFloorCache[z.key] || (pxFloorCache[z.key] = PX_FLOOR[z.key](z));
+const PX_DRAW = { slime: (m, t) => pxSlime(m, t, false), slimeKing: (m, t) => pxSlime(m, t, true) };
 // 검 뒤의 빛(점 무늬), 높은 단계 빛줄기, 반짝이는 별
 const PX_TW = [[22, 24], [58, 30], [24, 50], [57, 56], [28, 12], [54, 14]];
 function pxTick() {
@@ -11772,10 +11869,13 @@ function drawMob(m, t) {
   }
   const lift = m.lift || 0;
   if (!lift && m.mode !== "blinkOut") blob(m.x, m.y + m.r * 0.85, m.r * 0.9, m.r * 0.3, "rgba(0,0,0,.28)");
+  if (PX() && PX_DRAW[m.kind]) PX_DRAW[m.kind](m, t);   // 도트 그림이 있는 몹 (v241)
+  else {
   ctx.translate(m.x, m.y - lift);
   if (lift) ctx.scale(1 + lift / 300, 1 + lift / 300);
   if (!UPRIGHT.has(m.kind)) ctx.rotate(m.face);
   DRAW[m.kind](m, t);
+  }
   ctx.restore();
   if (m.burnT > 0) {
     ctx.fillStyle = "rgba(255,120,40,.22)";
@@ -11842,7 +11942,8 @@ function draw() {
   // 바닥 그림이 사라져도 이전 화면이 남아 잔상이 생기지 않게 바탕색부터 칠함
   ctx.fillStyle = z.bg || "#000";
   ctx.fillRect(-20, -20, W + 40, H + 40);
-  ctx.drawImage(r.floor.base, 0, 0, W, H);
+  const pxFl = PX() && PX_FLOOR[z.key];
+  ctx.drawImage(pxFl ? pxFloor(z) : r.floor.base, 0, 0, W, H);
   if (r.floor.lava) {
     ctx.globalAlpha = 0.6 + 0.4 * Math.sin(t * 2.2);
     ctx.drawImage(r.floor.lava, 0, 0, W, H);
@@ -12265,7 +12366,8 @@ function draw() {
   ctx.lineTo(hx - Math.cos(bladeA + Math.PI / 2) * 5, hy - Math.sin(bladeA + Math.PI / 2) * 5);
   ctx.stroke();
   }
-  drawCharacter(ctx, r.charKey, p.x, p.y, P_R, p.aim, t, p.hurt > 0);
+  if (PX() && r.charKey === "adventurer") pxAdventurer(p, t, p.hurt > 0);   // 도트 모험가 (v241)
+  else drawCharacter(ctx, r.charKey, p.x, p.y, P_R, p.aim, t, p.hurt > 0);
   }
   if (p.frozen > 0) {
     ctx.fillStyle = "rgba(170,225,255,.55)";
@@ -12315,7 +12417,7 @@ function draw() {
   }
 
   // 가장자리의 솟은 지형은 캐릭터와 몹보다 위에
-  if (r.floor.top) {
+  if (r.floor.top && !pxFl) {
     ctx.globalAlpha = 0.94;
     ctx.drawImage(r.floor.top, 0, 0, W, H);
     ctx.globalAlpha = 1;
