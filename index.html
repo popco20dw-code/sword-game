@@ -1142,7 +1142,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v268";
+const GAME_VERSION = "v269";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -13138,13 +13138,12 @@ function w2Update(dt) {
 
 // 도트 화면: 장판·예고·시야 가림처럼 선과 그라데이션으로 그린 효과는 반 해상도 캔버스에 그려 2배로 키움 → 몹·바닥과 같은 2칸 도트 (v266)
 // 글자는 흐려지지 않게 본 캔버스(글자 캔버스)로 넘김
-const pxL = { cv: null, g: null, main: null };
-const PX_DITHER = (() => {   // 투명도 → 9단계로 끊은 투명도 (v268: 점무늬로 섞으면 옅은 덧칠이 지저분해져서 섞지 않고 계단만)
-  const T = new Uint8Array(4096);
-  for (let a = 0; a < 256; a++) for (let j = 0; j < 16; j++) { T[(a << 4) | j] = Math.round(a / 255 * 8) * 31.875; }
-  return T; })();
-function pxLayer(fn) {
-  if (!PX()) return fn();
+const pxL = { cv: null, g: null, main: null, last: [0, 0, W / 2, H / 2] };
+const PX_DITHER = Uint8Array.from({ length: 256 }, (_, a) => Math.round(a / 255 * 8) * 31.875);   // 투명도 → 9단계 (v268: 점무늬 없이 계단만)
+function pxLayer(fn) { pxBegin(); try { fn(); } finally { pxEnd(); } }
+// pxBegin ~ pxEnd 사이에 그린 것은 반 해상도 층에 그렸다가 pxEnd에서 2배로 키워 붙임 (v269: 긴 구간도 감쌀 수 있게)
+function pxBegin() {
+  if (!PX() || pxL.on) return;
   if (!pxL.cv) {
     pxL.cv = document.createElement("canvas"); pxL.cv.width = W / 2; pxL.cv.height = H / 2;
     const g = pxL.g = pxL.cv.getContext("2d", { willReadFrequently: true });
@@ -13155,19 +13154,41 @@ function pxLayer(fn) {
       M[f](...a); M.restore();
     };
     for (const f of ["fill", "stroke", "fillRect", "strokeRect", "drawImage", "putImageData"]) { const o = g[f]; g[f] = function (...a) { pxL.n++; return o.apply(this, a); }; }   // 그린 게 없으면 건너뜀
+    // 그린 범위(상자)를 기억해 두고 그 부분만 읽고 고침 (v269: 화면 전체를 읽으면 느려서)
+    const pt = (G, x, y, r) => { const m = G.getTransform(), X = m.a * x + m.c * y + m.e, Y = m.b * x + m.d * y + m.f, k = Math.hypot(m.a, m.b);
+      const R = (r + G.lineWidth / 2) * k + G.shadowBlur + 2, b = pxL.box;
+      if (X - R < b[0]) b[0] = X - R; if (Y - R < b[1]) b[1] = Y - R; if (X + R > b[2]) b[2] = X + R; if (Y + R > b[3]) b[3] = Y + R; };
+    const wrap = (f, fn) => { const o = g[f]; g[f] = function (...a) { fn(this, a); return o.apply(this, a); }; };
+    for (const f of ["moveTo", "lineTo"]) wrap(f, (G, a) => pt(G, a[0], a[1], 0));
+    wrap("arc", (G, a) => pt(G, a[0], a[1], a[2]));
+    wrap("ellipse", (G, a) => pt(G, a[0], a[1], Math.max(a[2], a[3])));
+    wrap("quadraticCurveTo", (G, a) => { pt(G, a[0], a[1], 0); pt(G, a[2], a[3], 0); });
+    wrap("bezierCurveTo", (G, a) => { pt(G, a[0], a[1], 0); pt(G, a[2], a[3], 0); pt(G, a[4], a[5], 0); });
+    for (const f of ["rect", "fillRect", "strokeRect", "roundRect"]) wrap(f, (G, a) => { pt(G, a[0], a[1], 0); pt(G, a[0] + a[2], a[1] + a[3], 0); pt(G, a[0] + a[2], a[1], 0); pt(G, a[0], a[1] + a[3], 0); });
+    wrap("drawImage", (G, a) => { const n = a.length, [x, y, w, h] = n >= 9 ? a.slice(5, 9) : n >= 5 ? a.slice(1, 5) : [a[1], a[2], a[0].width, a[0].height];
+      pt(G, x, y, 0); pt(G, x + w, y + h, 0); pt(G, x + w, y, 0); pt(G, x, y + h, 0); });
+    wrap("putImageData", () => { pxL.box = [0, 0, W, H]; });
+    wrap("fill", (G, a) => { if (a[0] instanceof Path2D) pxL.box = [0, 0, W, H]; });
   }
   const M = pxL.main = ctx, g = pxL.g, m = M.getTransform();
-  g.setTransform(1, 0, 0, 1, 0, 0); if (pxL.dirty) g.clearRect(0, 0, W / 2, H / 2);
-  pxL.n = 0;
+  g.setTransform(1, 0, 0, 1, 0, 0); if (pxL.dirty) g.clearRect(...pxL.last);
+  pxL.n = 0; pxL.box = [1e9, 1e9, -1e9, -1e9];
   g.setTransform(m.a / 2, m.b / 2, m.c / 2, m.d / 2, m.e / 2, m.f / 2);
-  ctx = g; g.save();
-  try { fn(); } finally { g.restore(); ctx = M; }
-  if (!(pxL.dirty = pxL.n > 0)) return;
+  ctx = g; g.save(); pxL.on = true;
+}
+function pxEnd() {
+  if (!pxL.on) return;
+  const g = pxL.g, M = pxL.main;
+  g.restore(); ctx = M; pxL.on = false;
+  const b = pxL.box, x0 = Math.max(0, Math.floor(b[0])), y0 = Math.max(0, Math.floor(b[1])), x1 = Math.min(W / 2, Math.ceil(b[2])), y1 = Math.min(H / 2, Math.ceil(b[3]));
+  if (!(pxL.dirty = pxL.n > 0) || x1 <= x0 || y1 <= y0) { if (pxL.dirty) pxL.last = [0, 0, W / 2, H / 2]; return; }
+  const bw = x1 - x0, bh = y1 - y0; pxL.last = [x0, y0, bw, bh];
   // 투명도를 9단계로 끊음 → 부드러운 그라데이션이 계단처럼 끊긴 도트 그림으로
-  const id = g.getImageData(0, 0, W / 2, H / 2), d = id.data, T = PX_DITHER;
-  for (let y = 0, i = 3; y < H / 2; y++) { const row = (y & 3) << 2; for (let x = 0; x < W / 2; x++, i += 4) { const a = d[i]; if (a) d[i] = T[(a << 4) | row | (x & 3)]; } }
-  g.putImageData(id, 0, 0);
-  M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.imageSmoothingEnabled = false; M.drawImage(pxL.cv, 0, 0, M.canvas.width, M.canvas.height); M.restore();
+  const id = g.getImageData(x0, y0, bw, bh), d = id.data, T = PX_DITHER;
+  for (let i = 3; i < d.length; i += 4) { const a = d[i]; if (a) d[i] = T[a]; }
+  g.putImageData(id, x0, y0);
+  const k = M.canvas.width / (W / 2);
+  M.save(); M.setTransform(1, 0, 0, 1, 0, 0); M.imageSmoothingEnabled = false; M.drawImage(pxL.cv, x0, y0, bw, bh, x0 * k, y0 * k, bw * k, bh * k); M.restore();
 }
 function drawW2Under(r, t) {
   const w = r.w2;
@@ -13549,6 +13570,7 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
+  pxBegin();   // 도트: 신발 자국·서리 기운·낙뢰·연쇄 번개 (v269)
   // 신발 자국
   for (const tr of r.trails) {
     const k = tr.t / tr.max;
@@ -13628,7 +13650,9 @@ function draw() {
     ctx.restore();
   }
 
+  pxEnd();
   drawUltUnder(t);
+  pxBegin();   // 도트: 폭탄 범위·보스 돌진 예고·가로 베기·장판 (v269)
   // 폭탄: 터질 범위를 미리 보여 주고, 터질 때가 다가올수록 빠르게 깜빡인다
   for (const b of r.bombs) {
     ctx.strokeStyle = "rgba(255,95,86,.3)";
@@ -13668,7 +13692,8 @@ function draw() {
     ctx.restore();
   }
 
-  pxLayer(() => drawW2Under(r, t));
+  drawW2Under(r, t);
+  pxEnd();
   if (r.raid) drawRaidUnder(r, t);
   pxLayer(() => drawW3(r, t));
   // 몹 (공중에 뜬 보스는 맨 위에 그림)
@@ -13695,6 +13720,9 @@ function draw() {
     if (m.mode === "triCharge" || m.mode === "triFire") {
       for (const [kind, side] of TRI_KINDS) drawBreath(m, t, m.mode === "triCharge", kind, m.dir + side * TRI_SPREAD, TRI_RANGE);
     }
+  }
+  pxBegin();   // 도트: 몹 공격 범위·예고, 불길, 위험 지대, 화살·탄, 폭발 고리, 버프 빛 (v269). 브레스는 도트 그림이라 위에서 따로
+  for (const m of r.mobs) {
     if (m.mode === "tailWind" || m.mode === "tailHit") {
       ctx.fillStyle = m.mode === "tailWind" ? `rgba(255,95,86,${0.12 + 0.25 * (1 - m.timer / TAIL_WIND)})` : "rgba(255,255,255,.35)";
       ctx.beginPath();
@@ -13903,6 +13931,7 @@ function draw() {
   if (r.buff.drain > 0) blob(p.x, p.y, P_R + 9, P_R + 9, "rgba(217,71,91,.25)");
   if (r.buff.frenzy > 0) blob(p.x, p.y, P_R + 6, P_R + 6, "rgba(255,179,71,.3)");
 
+  pxEnd();
   // 대마법진을 펼치는 동안 몸이 빛난다
   if (r.circle) { ctx.save(); ctx.shadowColor = "#8f7cff"; ctx.shadowBlur = 20; blob(p.x, p.y, P_R + 8, P_R + 8, "rgba(180,165,255,.35)"); ctx.restore(); }
   // 플레이어와 검
@@ -13981,6 +14010,7 @@ function draw() {
   else drawCharacter(ctx, r.charKey, p.x, p.y, P_R, p.face ?? p.aim, t, p.hurt > 0);
   if (swordFront) drawSword();
   }
+  pxBegin();   // 도트: 얼음·속박·느려짐·기절·독·화상·무적 표시 (v269)
   if (p.frozen > 0) {
     ctx.fillStyle = "rgba(170,225,255,.55)";
     ctx.strokeStyle = "rgba(235,250,255,.9)";
@@ -14027,6 +14057,7 @@ function draw() {
     ctx.arc(p.x, p.y, P_R + 6 + Math.sin(t * 20) * 1.5, 0, Math.PI * 2);
     ctx.stroke();
   }
+  pxEnd();
 
   // 가장자리의 솟은 지형은 캐릭터와 몹보다 위에
   if (r.floor.top && !pxFl) {
@@ -14115,7 +14146,11 @@ function draw() {
   ctx.fillText(`룬석 +${r.loot.runes}`, 10, H - 9);
 
   // 조이스틱
-  if (joy) {
+  if (joy && PX()) {   // 도트: 계단 모양 원 (v269)
+    const jx = joy.x - joy.ox, jy = joy.y - joy.oy, jm = Math.hypot(jx, jy), k = jm > 40 ? 40 / jm : 1;
+    const dot = (x, y, R, n, col) => { ctx.save(); ctx.translate(Math.round(x / 2) * 2, Math.round(y / 2) * 2); ctx.fillStyle = col; ctx.fill(new Path2D(pxCirclePath(R, n))); ctx.restore(); };
+    dot(joy.ox, joy.oy, 40, 20, "rgba(255,255,255,.12)"); dot(joy.ox + jx * k, joy.oy + jy * k, 18, 9, "rgba(255,255,255,.35)");
+  } else if (joy) {
     ctx.fillStyle = "rgba(255,255,255,.12)";
     ctx.beginPath();
     ctx.arc(joy.ox, joy.oy, 40, 0, Math.PI * 2);
