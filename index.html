@@ -459,6 +459,7 @@ body.pxui .spark { border-radius: 0; box-shadow: none !important; animation-timi
 .zone.raid .arche-acts button { font-size: 13px; padding: 8px 0; }
 .raid-go { display: flex; gap: 8px; }
 .raid-go button:first-child { flex: 1; }
+.raid-go button:disabled { filter: grayscale(.85) brightness(.55); cursor: not-allowed; }
 .raid-go .tix { background: transparent; color: var(--ember); font-size: 14px; }
 .raid-bar { height: 12px; border-radius: 6px; background: rgba(0,0,0,.4); overflow: hidden; margin: 4px 0; }
 .raid-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff7a3a, #ffd24a); }
@@ -1147,7 +1148,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v278";
+const GAME_VERSION = "v279";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -14322,6 +14323,7 @@ function endRun(dead) {
       : `${run.zone.name}${S.fail ? `<br>${S.fail}` : ""}`;
   }
   $("to-zones").textContent = run.chal ? "도전 목록" : "사냥터 목록";
+  $("retry").hidden = false; $("retry").textContent = "다시 도전";
   if (run.raid) raidResult();
   if (run.chal) {
     const c = run.chal;
@@ -14504,6 +14506,10 @@ function raidState() {
   let R = state.raid;
   if (!R || R.wk !== wk) { const max = Math.max(1, Math.round(myAtk() * RAID_HP_MUL)); R = state.raid = { wk, max, hp: max, dmg: 0, runs: 0, best: 0, killed: false, day, used: 0 }; }
   if (R.day !== day) { R.day = day; R.used = 0; }
+  // 구멍 막기 (v279): 주간 체력은 '이번 주 가장 높았던 공격력 × 2000'. 월요일에 장비를 벗고 열어 약한 보스를 만드는 것 방지
+  // 더 세지면 남은 체력 비율은 그대로 두고 전체 체력만 올림 (약해져도 내려가지 않음)
+  const want = Math.max(1, Math.round(myAtk() * RAID_HP_MUL));
+  if (!R.killed && want > R.max && !run?.raid) { R.hp = Math.round(R.hp * want / R.max); R.max = want; }
   return R;
 }
 const raidPhaseOf = g => g > 0.75 ? 0 : g > 0.5 ? 1 : g > 0.25 ? 2 : 3;
@@ -14513,7 +14519,7 @@ function raidView() {
   const bar = `<div class="raid-bar"><i style="width:${(g * 100).toFixed(1)}%"></i></div>`;
   return `<div class="zone raid" style="--zc:#d8a040">
       <h3>레이드 · 고대 용왕</h3>
-      <p>테스트 서버 전용 · 혼자 깎는 체력</p>
+      <p>${TEST ? "테스트 서버 전용 · " : ""}혼자 깎는 체력 · 매주 월요일 새 보스</p>
       ${bar}
       <p>${R.killed ? "처치 완료 · 다음 주 월요일 새 보스" : `전체 체력 ${(g * 100).toFixed(1)}% · ${RAID_PHASES[ph].name}`}</p>
       <p>내 누적 피해 ${compact(R.dmg)} · 최고 ${compact(R.best)} · 도전 ${R.runs}회</p>
@@ -14522,13 +14528,15 @@ function raidView() {
       <p>도전 보상 상자 (넣은 피해 ÷ 내 공격력): ${RAID_BOX.map(b => `<b style="color:${b.col}">${b.name.replace(" 상자", "")}</b> ${b.need}`).join(" · ")}</p>
       <p>고대 용왕검 확률 ${RAID_BOX.map(b => b.skin + "%").join(" · ")} · 상자마다 별의 파편·룬석 ${RAID_BOX[0].star}~${RAID_BOX[4].star} + 단계×${RAID_REWARD.perPhase}</p>
       <p>처치: 뽑기권 ${RAID_REWARD.kill.ctickets} · 별의 파편 ${RAID_REWARD.kill.star} · 룬석 ${RAID_REWARD.kill.runes}</p>
-      <div class="raid-go"><button data-raid="go" ${left <= 0 || R.killed ? "disabled" : ""}>도전</button><button class="tix" data-raid="tix">도전권 +3</button></div>
-      <div class="arche-acts"><span>테스트: 단계 고르기</span>${[0, 1, 2, 3].map(n => `<button data-raid="ph${n}">${n + 1}단계</button>`).join("")}<button data-raid="reset">초기화</button><button data-raid="skin">${state.skins?.dragonKing ? "스킨 빼앗기" : "스킨 받기"}</button></div>
+      <div class="raid-go"><button data-raid="go" ${left <= 0 || R.killed ? "disabled" : ""}>도전</button>${TEST ? `<button class="tix" data-raid="tix">도전권 +3</button>` : ""}</div>
+      ${TEST ? `<div class="arche-acts"><span>테스트: 단계 고르기</span>${[0, 1, 2, 3].map(n => `<button data-raid="ph${n}">${n + 1}단계</button>`).join("")}<button data-raid="reset">초기화</button><button data-raid="skin">${state.skins?.dragonKing ? "스킨 빼앗기" : "스킨 받기"}</button></div>` : ""}
+
     </div>`;
 }
 function raidClick(k) {
   const R = raidState();
   if (k === "go") return raidEnter();
+  if (!TEST) return;   // 아래는 테스트 서버 전용 버튼
   if (k === "tix") R.used -= 3;   // 테스트 서버: 하루 3장 위로도 쌓임
   else if (k === "reset") state.raid = null;
   else if (k === "skin") { state.skins ||= {}; state.skins.dragonKing = !state.skins.dragonKing; if (!state.skins.dragonKing) state.skin = null; }
@@ -14773,6 +14781,10 @@ function raidResult() {
     `<b style="color:${B.col}">${"★".repeat(X.box + 1)}${"☆".repeat(4 - X.box)} ${B.name}</b><br>${X.got.join(" · ")}` +
     (X.skin ? `<br><img src="${DK_SRC}" alt="" style="height:90px;margin-top:6px;filter:drop-shadow(0 0 10px #ff7a3a)"><br><b style="color:#ffb060">고대 용왕검 획득!</b><br><small>대장간 검 화면에서 장착</small>` : "");
   $("to-zones").textContent = "사냥터 목록";
+  // 처치했거나 도전권이 없으면 '다시 도전'은 숨김 (예전엔 눌러도 아무 일도 없었음)
+  const S = raidState(), left = RAID_TICKETS - S.used;
+  $("retry").hidden = S.killed || left <= 0;
+  if (!$("retry").hidden) $("retry").textContent = `다시 도전 (도전권 ${left})`;
 }
 W2AI.rdHead = W2AI.rdClaw = () => {};
 
