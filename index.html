@@ -981,6 +981,8 @@ body.pxui .te { stroke-linecap: square; }
       <p class="hint" id="coupon-msg" role="status"></p>
     </div>
     <div class="sound-row"><span class="hint" id="version-line">게임 버전 </span><button type="button" id="refresh-btn">업데이트 확인</button></div>
+    <div class="sound-row"><span class="hint">그림이 안 보이면 눌러서 결과를 캡처해 보내 주세요</span><button type="button" id="diag-btn">그림 점검</button></div>
+    <pre class="hint" id="diag-out" hidden style="white-space:pre-wrap;font-size:11px;user-select:text;margin:0"></pre>
     <a class="notes-link" id="notes-link" href="https://popco20dw-code.github.io/sword-game/patch-notes.html" target="_blank" rel="noopener">📜 패치노트 보기 <span>업데이트 기록 · 지금 수치</span></a>
     <div class="sound-row install-row" id="install-row" hidden>
       <span id="install-text">휴대폰 홈 화면에 앱으로 설치할 수 있어요.</span>
@@ -1147,7 +1149,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v275";
+const GAME_VERSION = "v276";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -4742,6 +4744,27 @@ function devClick(e) {
 
 // ── 새 버전 알림 ── 앱을 켜 둔 채로 업데이트가 올라오면 위에 새로고침 버튼을 띄운다 (GitHub 사이트·설치한 앱)
 $("version-line").textContent = "게임 버전 " + GAME_VERSION;
+// 그림 점검 (v276): 어떤 기기에서 그림 일부가 안 나와서, 원인을 찾으려고 넣은 진단. 오류와 그림 불러오기 상태를 보여 줌
+const diagErrs = [];
+addEventListener("error", e => { diagErrs.push(String(e.message || e.error || "error") + (e.lineno ? " @" + e.lineno : "")); if (diagErrs.length > 8) diagErrs.shift(); });
+addEventListener("unhandledrejection", e => { diagErrs.push("promise: " + String(e.reason?.message || e.reason)); if (diagErrs.length > 8) diagErrs.shift(); });
+function diagAlpha(src, w, h) {   // 그린 뒤 실제로 칠해진 칸 수
+  try { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.drawImage(src, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; } catch (e) { return "ERR " + e.message; }
+}
+$("diag-btn").addEventListener("click", async () => {
+  const L = [GAME_VERSION + " · " + navigator.userAgent, "도트 " + PX() + " · 화면 " + innerWidth + "x" + innerHeight + " @" + devicePixelRatio];
+  const h = PX_HERO_IMG[state.char] || PX_HERO_IMG.adventurer;
+  L.push(`캐릭터 ${state.char}: ok=${!!h.ok} complete=${h.img.complete} ${h.img.naturalWidth}x${h.img.naturalHeight} 칠한칸=${h.img.naturalWidth ? diagAlpha(h.img, h.img.naturalWidth, h.img.naturalHeight) : "-"}`);
+  try { const sp = pxHeroImg(state.char in PX_HERO_IMG ? state.char : "adventurer", 0, false, false); L.push(`캐릭터 조각 ${sp.width}x${sp.height} 칠한칸=${diagAlpha(sp, sp.width, sp.height)}`); } catch (e) { L.push("캐릭터 조각 ERR " + e.message); }
+  const bad = []; for (const [k, v] of Object.entries(PX_HERO_IMG)) if (!v.ok) bad.push(k); L.push("못 불러온 캐릭터: " + (bad.join(",") || "없음"));
+  L.push(`검 스킨 그림 ok=${!!PX_SKIN.ok} · 용 ok=${!!PX_PDRAGON.ok} · 효과 ${Object.values(PX_FX).filter(v => v.ok).length}/${Object.keys(PX_FX).length}`);
+  try { const t0 = performance.now(); const cv = await Promise.race([pxFromSvg(swordSvg(Math.min(state.sword, ITEMS.sword.max)), "#cccccc", 40, 71, null, "#120806", 1), new Promise(r => setTimeout(() => r(null), 3000))]);
+    L.push(cv ? `검 그림 칠한칸=${diagAlpha(cv, 40, 71)} (${Math.round(performance.now() - t0)}ms)` : "검 그림: 3초 안에 안 끝남"); } catch (e) { L.push("검 그림 ERR " + e.message); }
+  try { const c = document.createElement("canvas"); c.width = c.height = 4; const g = c.getContext("2d"); g.fillStyle = "#f00"; g.fillRect(0, 0, 4, 4); L.push(`작은 캔버스 칠한칸=${diagAlpha(c, 4, 4)} · 저장된 조각 ${pxSprCache.size}개`); } catch (e) { L.push("작은 캔버스 ERR " + e.message); }
+  L.push("오류: " + (diagErrs.length ? diagErrs.join(" | ") : "없음"));
+  $("diag-out").textContent = L.join("\n"); $("diag-out").hidden = false;
+});
 $("refresh-btn").addEventListener("click", async () => {
   $("refresh-btn").textContent = "확인 중…";
   try {
