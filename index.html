@@ -1147,7 +1147,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v273";
+const GAME_VERSION = "v274";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -15472,6 +15472,10 @@ const MN_ORES = {   // n: 깊이 d에서 나오는 개수
   star:    { name: "별의 파편", col: "#ffc6f0", from: 40, p: 0.03, n: d => 1 + Math.floor(d / 60) },
 };
 const MN_GOLD = d => 150 + d * 4, MN_ROCK = d => 6 + d * 0.2;   // 금 덩어리·빈 블록 골드 (돌 하나 골드의 배수)
+// 갱도 골드 상한 (v274): 곡괭이가 높으면 한 번에 수조가 나와 검 강화가 의미 없어지므로,
+// 한 번에 받는 골드를 '지금 검 1회 강화비'의 배수로 막음. 빈 블록 0.2배, 금 덩어리 2배, 보물상자·금고 10배
+const MN_CAP = { rock: 0.2, gold: 2, chest: 10, vault: 10 };
+const mnCap = (g, k) => Math.min(g, Math.max(1, Math.round(ITEMS.sword.cost(Math.min(state.sword, ITEMS.sword.max - 1)) * MN_CAP[k])));
 // 보물: 멀리서도 빛이 보임. [종류, 이름, 가중치, 나오는 칸, 색]
 const MN_TREASURE = [
   ["vault", "숨은 금고", 30, 0, "#ffd24a"], ["gems", "보석 상자", 25, 6, "#ff8fb8"], ["runes", "룬석 상자", 15, 8, "#b8a8ff"],
@@ -15557,9 +15561,9 @@ function mxBreak(x, y, blast) {
   if (!c || c.b === "air" || y <= 0) return;
   const d = y, rg = rockGold(), msgs = [];
   state.mined++; gainXp(3);
-  if (c.ore === "gold") { let g = Math.round(rg * MN_GOLD(d)); if (state.oil > 0) { g *= 2; state.oil--; } state.gold += g; mx && (mx.gain += g); mxFloat(x, y, "+" + won(g), "#ffd24a"); mxSfx("rock"); }
+  if (c.ore === "gold") { let g = mnCap(Math.round(rg * MN_GOLD(d)), "gold"); if (state.oil > 0) { g *= 2; state.oil--; } state.gold += g; mx && (mx.gain += g); mxFloat(x, y, "+" + won(g), "#ffd24a"); mxSfx("rock"); }
   else if (c.ore) { const n = MN_ORES[c.ore].n(d) + Math.floor(mxRand(x, y, 11) * 3); if (c.ore === "rune") state.runes += n; else state.mats[c.ore] += n; mxFloat(x, y, `+${MN_ORES[c.ore].name} ${n}`, MN_ORES[c.ore].col); mxSfx("gem"); }
-  else if (!c.tr) { const g = Math.round(rg * MN_ROCK(d)); state.gold += g; mx && (mx.gain += g); if (!blast) mxSfx("rock"); }
+  else if (!c.tr) { const g = mnCap(Math.round(rg * MN_ROCK(d)), "rock"); state.gold += g; mx && (mx.gain += g); if (!blast) mxSfx("rock"); }
   if (c.ore) mxBurst(x, y, MN_ORES[c.ore].col, 10);
   if (c.tr) mxTreasure(c.tr, x, y);
   setBit(MP().dug, x, y, 1); setBit(MP().fill, x, y, 0); setBit(MP().known, x, y, 0);
@@ -15585,7 +15589,7 @@ function mxBreak(x, y, blast) {
 function mxStun(sec, text, col) { MP().stunUntil = Math.max(MP().stunUntil || 0, Date.now() + sec * 1000); mxFloat(MP().x, MP().y - 0.6, text, col, true); }
 function mxTreasure(k, x, y) {
   const d = y, rg = rockGold(), t = MN_TREASURE.find(q => q[0] === k); let txt = t[1];
-  if (k === "vault") { const g = Math.round(rg * (2000 + d * 40)); state.gold += g; mx && (mx.gain += g); txt += ` +${won(g)}`; }
+  if (k === "vault") { const g = mnCap(Math.round(rg * (2000 + d * 40)), "vault"); state.gold += g; mx && (mx.gain += g); txt += ` +${won(g)}`; }
   if (k === "gems") { const a = 15 + Math.floor(d / 5), b = 6 + Math.floor(d / 10), s = 2 + Math.floor(d / 25); state.mats.ruby += a; state.mats.diamond += b; state.mats.star += s; txt += ` 루비 ${a} · 다이아 ${b} · 별 ${s}`; }
   if (k === "runes") { const n = 20 + Math.floor(d / 3); state.runes += n; txt += ` +${n}`; }
   if (k === "astones") { const n = 5 + Math.floor(d / 10); state.astones += n; txt += ` +${n}`; }
@@ -15593,7 +15597,7 @@ function mxTreasure(k, x, y) {
   if (k === "half") { const n = 1 + (mxRand(x, y, 13) < 0.3 ? 1 : 0); state.inv.half = (state.inv.half || 0) + n; txt += ` ${n}장`; }
   if (k === "ticket") { const n = 1 + (mxRand(x, y, 13) < 0.3 ? 1 : 0); state.ctickets += n; txt += ` ${n}장`; }
   if (k === "chest") {   // 광산 보물상자: 광산왕 조각 + 큰 골드·별의 파편
-    const n = 4 + Math.floor(mxRand(x, y, 14) * 5), g = Math.round(rg * 5000), s = 5 + Math.floor(d / 20);
+    const n = 4 + Math.floor(mxRand(x, y, 14) * 5), g = mnCap(Math.round(rg * 5000), "chest"), s = 5 + Math.floor(d / 20);
     state.gold += g; state.mats.star += s; mx && (mx.gain += g);
     if (state.chars.dore) { state.souls += 300; txt += ` · 소울 +300`; }
     else { state.shards.dore = (state.shards.dore || 0) + n; txt += ` · 광산왕 조각 +${n}`; if (state.shards.dore >= CHAR_TIER.epic.need) { state.shards.dore -= CHAR_TIER.epic.need; state.chars.dore = true; state.charLv.dore = 1; txt += " → 광산왕 도르 획득!"; } }
