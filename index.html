@@ -1178,7 +1178,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v283";
+const GAME_VERSION = "v284";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -14518,33 +14518,38 @@ const RAID_PHASES = [
   { name: "세 속성 각성", at: 0.5, call: "속성 각성! 가슴 색 구역으로" }, { name: "용왕의 분노", at: 0.25, call: "용왕의 분노! 운석 주의" },
 ];
 const RAID_EL = ["fire", "ice", "bolt"], RAID_EL_COL = { fire: "#ff7a3a", ice: "#8fe0ff", bolt: "#ffe066" };
-const RAID_REWARD = { perPhase: 2, dupStar: 100 };
-// 주간 정산 (v283): 용이 죽거나 한 주가 끝나면, 이번 주 모두의 피해 중 내 몫(%)만큼 보상 묶음을 나눠 받음
-// 처치하면 묶음 전부, 못 잡고 주가 끝나면 깎은 비율만큼. 10명이 비슷하게 넣으면 한 사람당 뽑기권 5·별의 파편 200·룬석 200 정도
-const RAID_POOL = { ctickets: 50, star: 2000, runes: 2000 }, RAID_POOL_MIN = { ctickets: 1, star: 20, runes: 20 };
+const RAID_REWARD = { dupStar: 100 };
+// 주간 정산 상자 (v284): 용이 죽거나 한 주가 끝나면 상자 하나. 이번 주 모두의 피해 중 내 몫(%)으로 상자 등급이 정해짐
+// 10명이 비슷하게 넣으면 10% 안팎 → 금 상자. 못 잡고 주가 끝나면 내용물이 깎은 체력 비율만큼 줄어듦
+const RAID_BOX = [
+  { name: "청동 상자", need: 0, ctickets: 2, star: 80, runes: 80, skin: 2, col: "#c08a5a" },
+  { name: "은 상자", need: 3, ctickets: 4, star: 150, runes: 150, skin: 5, col: "#cfd8e0" },
+  { name: "금 상자", need: 8, ctickets: 6, star: 250, runes: 250, skin: 10, col: "#ffd24a" },
+  { name: "용린 상자", need: 15, ctickets: 9, star: 380, runes: 380, skin: 18, col: "#ff9a3d" },
+  { name: "용왕의 상자", need: 25, ctickets: 13, star: 550, runes: 550, skin: 30, col: "#ff5a2a" },
+];
+const raidBoxOf = pct => RAID_BOX.reduce((b, x, i) => pct >= x.need ? i : b, 0);
 const raidPrevN = r => Object.fromEntries(["prev", "prev2"].filter(k => r[k] && typeof r[k] === "object").map(k => { const x = r[k];
-  return [k, { wk: String(x.wk || ""), killed: !!x.killed, share: +x.share || 0, prog: +x.prog || 0, ctickets: x.ctickets | 0, star: x.star | 0, runes: x.runes | 0 }]; }));
+  return [k, { wk: String(x.wk || ""), killed: !!x.killed, share: +x.share || 0, prog: +x.prog || 0, box: clamp(x.box | 0, 0, 4),
+    got: Array.isArray(x.got) ? x.got.filter(t => typeof t === "string").slice(0, 8) : [], skin: !!x.skin, opened: !!x.opened }]; }));
 function raidSettle(R, killed, total) {
   if (R.settled || !(R.dmg > 0)) return null;
   R.settled = true;
   total = Math.max(total, R.dmg);
-  const share = R.dmg / total, frac = killed ? 1 : Math.min(1, total / RAID_HP);
-  const g = {}; for (const k in RAID_POOL) g[k] = Math.max(RAID_POOL_MIN[k], Math.round(RAID_POOL[k] * frac * share));
-  state.ctickets += g.ctickets; state.mats.star += g.star; state.runes += g.runes;
-  const res = { wk: R.wk, killed, share, prog: frac, ...g };
-  state.log.unshift({ text: `레이드 ${killed ? "처치" : "주간"} 정산 · 내 몫 ${(share * 100).toFixed(1)}% → 뽑기권 ${g.ctickets} · 별의 파편 ${g.star} · 룬석 ${g.runes}`, delta: "레이드" });
-  return res;
+  const share = R.dmg / total, frac = killed ? 1 : Math.min(1, total / RAID_HP), box = raidBoxOf(share * 100), B = RAID_BOX[box];
+  const n = k => Math.max(1, Math.round(B[k] * frac));
+  const c = n("ctickets"), st = n("star"), ru = n("runes");
+  state.ctickets += c; state.mats.star += st; state.runes += ru;
+  const got = [`뽑기권 ${c}`, `별의 파편 ${st}`, `룬석 ${ru}`];
+  let skin = false;
+  if (Math.random() * 100 < B.skin * frac) {
+    if (state.skins?.dragonKing) { state.mats.star += RAID_REWARD.dupStar; got.push(`고대 용왕검 중복 → 별의 파편 ${RAID_REWARD.dupStar}`); }
+    else { skin = true; (state.skins ||= {}).dragonKing = true; state.log.unshift({ text: "고대 용왕검 획득", delta: "외형" }); }
+  }
+  state.log.unshift({ text: `레이드 ${killed ? "처치" : "주간"} 정산 · 내 몫 ${(share * 100).toFixed(1)}% → ${B.name}`, delta: "레이드" });
+  return { wk: R.wk, killed, share, prog: frac, box, got, skin, opened: false };
 }
-const raidSettleText = x => `${x.killed ? "처치" : `주간 (깎은 체력 ${(x.prog * 100).toFixed(1)}%)`} 정산 · 내 몫 ${(x.share * 100).toFixed(1)}% → 뽑기권 ${x.ctickets} · 별의 파편 ${x.star} · 룬석 ${x.runes}`;
-// 보상 상자 5단계: 이번 도전에서 넣은 피해 ÷ 내 공격력 (기여도). 상자마다 고대 용왕검 확률
-const RAID_BOX = [
-  { name: "청동 상자", need: 0, skin: 1, star: 10, runes: 10, col: "#c08a5a" },
-  { name: "은 상자", need: 80, skin: 3, star: 15, runes: 15, col: "#cfd8e0" },
-  { name: "금 상자", need: 150, skin: 6, star: 22, runes: 22, col: "#ffd24a" },
-  { name: "용린 상자", need: 230, skin: 12, star: 32, runes: 32, col: "#ff9a3d" },
-  { name: "용왕의 상자", need: 320, skin: 20, star: 45, runes: 45, col: "#ff5a2a" },
-];
-const raidBoxOf = units => RAID_BOX.reduce((b, x, i) => units >= x.need ? i : b, 0);
+const raidSettleText = x => `${x.killed ? "처치" : `주간 (깎은 체력 ${(x.prog * 100).toFixed(1)}%)`} 정산 · 내 몫 ${(x.share * 100).toFixed(1)}% → ${RAID_BOX[x.box].name}: ${x.got.join(" · ")}${x.skin ? " · 고대 용왕검" : ""}`;
 const RAID_HEAD_MUL = 2, RAID_NOHIT_MAX = 0.5, RAID_NOHIT_T = 12;   // 머리 ×2, 맞지 않고 12초 버티면 ×1.5까지
 const RAID_STAGGER = 30;                                             // 앞발: 공격력 × 30만큼 맞으면 4초 동안 내려앉음 (그동안 머리가 내려옴)
 
@@ -14598,14 +14603,19 @@ function raidView() {
       <p>이번 주 참여 ${R.n}명 · 내 누적 피해 ${compact(R.dmg)} (내 몫 ${(R.dmg / Math.max(1, R.lastTotal || R.dmg) * 100).toFixed(1)}%) · 최고 ${compact(R.best)} · 도전 ${R.runs}회</p>
       <p>도전 60초 · 도전권 <b>${left}</b>장 (자정에 ${RAID_TICKETS}장으로)</p>
       <p>머리 피해 ×2 · 무피격 피해 최대 ×1.5 · 앞발을 꺾으면 머리가 내려옴</p>
-      <p>도전 보상 상자 (넣은 피해 ÷ 내 공격력): ${RAID_BOX.map(b => `<b style="color:${b.col}">${b.name.replace(" 상자", "")}</b> ${b.need}`).join(" · ")}</p>
-      <p>고대 용왕검 확률 ${RAID_BOX.map(b => b.skin + "%").join(" · ")} · 상자마다 별의 파편·룬석 ${RAID_BOX[0].star}~${RAID_BOX[4].star} + 단계×${RAID_REWARD.perPhase}</p>
-      <p>주간 정산 (용이 죽거나 주가 끝나면, 모두의 피해 중 내 몫만큼): 뽑기권 ${RAID_POOL.ctickets} · 별의 파편 ${RAID_POOL.star} · 룬석 ${RAID_POOL.runes} 묶음 · 못 잡으면 깎은 비율만큼</p>
-      ${R.prev2 ? `<p><b>이번 주 ${raidSettleText(R.prev2)}</b></p>` : R.prev ? `<p><b>지난주 ${raidSettleText(R.prev)}</b></p>` : ""}
+      <p>정산 상자 (용이 죽거나 주가 끝나면 하나, 모두의 피해 중 내 몫 %): ${RAID_BOX.map(b => `<b style="color:${b.col}">${b.name.replace(" 상자", "")}</b> ${b.need}%`).join(" · ")}</p>
+      <p>내용물: 뽑기권 ${RAID_BOX[0].ctickets}~${RAID_BOX[4].ctickets} · 별의 파편·룬석 ${RAID_BOX[0].star}~${RAID_BOX[4].star} · 고대 용왕검 ${RAID_BOX.map(b => b.skin + "%").join(" · ")} · 못 잡으면 깎은 비율만큼</p>
+      ${raidPrevHtml(R)}
       <div class="raid-go"><button data-raid="go" ${left <= 0 || R.hp <= 0 ? "disabled" : ""}>도전</button>${TEST ? `<button class="tix" data-raid="tix">도전권 +3</button>` : ""}</div>
       ${TEST ? `<div class="arche-acts"><span>테스트: 단계 고르기</span>${[0, 1, 2, 3].map(n => `<button data-raid="ph${n}">${n + 1}단계</button>`).join("")}<button data-raid="reset">초기화</button><button data-raid="skin">${state.skins?.dragonKing ? "스킨 빼앗기" : "스킨 받기"}</button></div>` : ""}
 
     </div>`;
+}
+// 받은 정산 상자: 아직 안 열었으면 상자를, 열었으면 결과 한 줄
+function raidPrevHtml(R) {
+  const x = R.prev2 || R.prev; if (!x) return "";
+  const when = x === R.prev2 ? "이번 주" : "지난주";
+  return x.opened ? `<p><b>${when} ${raidSettleText(x)}</b></p>` : `<div class="raid-chest"><p><b>${when} ${x.killed ? "처치" : "주간"} 정산 · 내 몫 ${(x.share * 100).toFixed(1)}%</b></p>${raidChestHtml(x)}</div>`;
 }
 function raidClick(k) {
   const R = raidState();
@@ -14827,22 +14837,12 @@ function raidFinish(dead) {
   const dmg = Math.round(R.dmg);
   S.dmg += dmg; S.runs++; S.best = Math.max(S.best, dmg);
   S.hp = raidPool().hp;
-  const got = [], add = RAID_REWARD.perPhase * R.phase, bi = raidBoxOf(dmg / run.atk), box = RAID_BOX[bi];
-  state.mats.star += box.star + add; state.runes += box.runes + add;
-  got.push(`별의 파편 ${box.star + add}`, `룬석 ${box.runes + add}`);
-  let skin = false;
-  if (Math.random() * 100 < box.skin) {
-    skin = true;
-    if (state.skins?.dragonKing) { state.mats.star += RAID_REWARD.dupStar; got.push(`고대 용왕검 중복 → 별의 파편 ${RAID_REWARD.dupStar}`); }
-    else { (state.skins ||= {}).dragonKing = true; state.log.unshift({ text: "고대 용왕검 획득", delta: "외형" }); }
-  }
   S.lastTotal = Math.max(S.lastTotal || 0, raidPool().total);
   if (S.hp <= 0 && !S.killed) {
     S.killed = true; S.prev2 = raidSettle(S, true, S.lastTotal);
-    if (S.prev2) got.push(raidSettleText(S.prev2));
     sfx("fanfare");
   }
-  R.result = { dmg, pct: dmg / S.max * 100, got, g: S.hp / S.max, killed: S.killed, dead: dead === true, box: bi, skin };
+  R.result = { dmg, pct: dmg / S.max * 100, g: S.hp / S.max, killed: S.killed, dead: dead === true, chest: S.killed && S.prev2 && !S.prev2.opened ? S.prev2 : null };
   state.log.unshift({ text: `레이드 고대 용왕`, delta: `피해 ${(dmg / S.max * 100).toFixed(2)}%` });
   commit(); schedulePush(true);   // 내 피해를 바로 친구 기록에 올려 다른 사람의 남은 체력에 반영
 }
@@ -14864,16 +14864,19 @@ function raidChestOpen(el) {
   const i = +el.dataset.box, [w, h, src] = RAID_CHEST.open[i], img = el.querySelector(".rc-img");
   img.src = src; img.style.width = w * 2 + "px"; img.style.height = h * 2 + "px";
   el.classList.add("open"); el.parentElement.querySelector(".rc-got").classList.add("show");
+  const R = state.raid, x = [R?.prev2, R?.prev].find(v => v && !v.opened);   // 연 상자는 다시 안 보임 (다음 저장 때 같이 저장)
+  if (x) { x.opened = true; persist(); }
   sfx(i >= 4 ? "gLegend" : i >= 2 ? "gRare" : "gBurst");
 }
-$("result-loot").addEventListener("click", e => raidChestOpen(e.target.closest(".rc")));
-$("result-loot").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") raidChestOpen(e.target.closest(".rc")); });
+document.addEventListener("click", e => { const el = e.target.closest?.(".rc"); if (el) raidChestOpen(el); });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest?.(".rc")) raidChestOpen(e.target.closest(".rc")); });
 function raidResult() {
   const X = run.raid?.result;
   if (!X) return;
   $("result-title").textContent = X.killed && run.raid.why === "kill" ? "고대 용왕 처치!" : X.dead ? "쓰러졌습니다" : run.raid.why === "time" ? "도전 종료" : "레이드 이탈";
-  const B = RAID_BOX[X.box];
-  $("result-loot").innerHTML = `넣은 피해 ${compact(X.dmg)} (전체의 ${X.pct.toFixed(2)}%)<br>전체 체력 ${(X.g * 100).toFixed(1)}% 남음` + raidChestHtml(X);
+  const S0 = state.raid, share = S0.dmg / Math.max(1, S0.lastTotal || S0.dmg) * 100, nb = RAID_BOX[raidBoxOf(share)];
+  $("result-loot").innerHTML = `넣은 피해 ${compact(X.dmg)} (전체의 ${X.pct.toFixed(2)}%)<br>전체 체력 ${(X.g * 100).toFixed(1)}% 남음<br>` +
+    (X.chest ? "" : `이번 주 내 몫 ${share.toFixed(1)}% · 지금 정산하면 <b style="color:${nb.col}">${nb.name}</b>`) + (X.chest ? raidChestHtml(X.chest) : "");
   $("to-zones").textContent = "사냥터 목록";
   // 처치했거나 도전권이 없으면 '다시 도전'은 숨김 (예전엔 눌러도 아무 일도 없었음)
   const S = raidState(), left = RAID_TICKETS - S.used;
@@ -15001,10 +15004,11 @@ function drawRaidOver(r, t) {
   ctx.fillStyle = "#d8a040"; ctx.beginPath(); ctx.roundRect(10, 30, Math.max(10, (W - 20) * g), 10, 5); ctx.fill();
   for (const at of [0.75, 0.5, 0.25]) { if (PX()) { ctx.fillStyle = "rgba(40,20,8,.7)"; ctx.fillRect(Math.round(10 + (W - 20) * at - 1), 30, 2, 10); continue; } ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.fillRect(10 + (W - 20) * at - 1, 28, 2, 14); }   // 도트: 머리 위 흰 줄처럼 안 보이게 (v263)
   ctx.font = "11px 'Nanum Gothic Coding', monospace"; ctx.textAlign = "left"; ctx.fillStyle = "#efe6d8";
-  const bi = raidBoxOf(R.dmg / r.atk), nx = RAID_BOX[bi + 1];
+  const S0 = state.raid || {}, pct = ((S0.dmg || 0) + R.dmg) / Math.max(1, Math.max(S0.lastTotal || 0, S0.dmg || 0) + R.dmg) * 100;
+  const bi = raidBoxOf(pct);
   ctx.fillText(`피해 ${compact(Math.round(R.dmg))} · ×${raidDmgMul(R).toFixed(2)} · `, 10, 54);
   const w0 = ctx.measureText(`피해 ${compact(Math.round(R.dmg))} · ×${raidDmgMul(R).toFixed(2)} · `).width;
-  const bt = RAID_BOX[bi].name + (nx ? ` (다음 ${Math.floor(R.dmg / r.atk / nx.need * 100)}%)` : "");
+  const bt = `내 몫 ${pct.toFixed(1)}% · ${RAID_BOX[bi].name}`;
   ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.strokeText(bt, 10 + w0, 54); ctx.fillStyle = RAID_BOX[bi].col; ctx.fillText(bt, 10 + w0, 54);
 }
 // 도트 비늘 엄폐물·꼬리 (v263): 용왕 몸과 같은 청동·금빛
