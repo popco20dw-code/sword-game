@@ -806,7 +806,8 @@ body.pxui .te { stroke-linecap: square; }
 .w3-map { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid var(--line);
   background: radial-gradient(circle at 50% 30%, rgba(207,232,255,.08), rgba(0,0,0,.2)); }
 .w3n { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border-radius: 12px; border: 1px solid rgba(207,232,255,.35); background: #142226; color: var(--fg); }
-.w3n .ic { font-size: 18px; } .w3n b { font-family: var(--mono); font-size: 13px; } .w3n small { font-size: 10px; color: #ffd24a; min-height: 12px; }
+.w3n .ic { font-size: 18px; line-height: 0; } .w3n .ic .w3-ic { width: 32px; height: 32px; }
+.w3-ic { width: 1.4em; height: 1.4em; vertical-align: -.35em; image-rendering: pixelated; } .w3n b { font-family: var(--mono); font-size: 13px; } .w3n small { font-size: 10px; color: #ffd24a; min-height: 12px; }
 .w3n.done { border-color: #ffd24a; } .w3n.sel { outline: 2px solid #fff; outline-offset: 1px; }
 .w3n.boss { border-color: #ff7a7a; background: #2a1a1e; } .w3n.lock { opacity: .4; }
 .w3-card { margin-top: 10px; padding: 12px; border-radius: 14px; border: 1px solid rgba(207,232,255,.4); background: rgba(20,34,38,.9); }
@@ -1146,7 +1147,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v271";
+const GAME_VERSION = "v272";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -11100,6 +11101,15 @@ const W2AI = {
 const W3_CH = [
   { n: 1, name: "거울의 숲", bg: "#13252a", theme: "mirror", cap: { sword: 130, armor: 8, char: 6 }, mat: "mirror", color: "#cfe8ff", dmgMul: 1.0 },
 ];
+// 스테이지 종류 그림 (이모지 대신 직접 그린 16×16 도트, v272)
+const W3_ICON_MAP = {"kill": ["..............kk|.............kwk|............kwgk|...........kwgk.|..........kwgk..|.........kwgk...|........kwgk....|...kk..kwgk.....|...kyk.kgk......|....kyykk.......|.....kyyk.kkkkk.|....kbk..kGGGGGk|...kbk...kGwGwGk|..kbk....kGkGkGk|.kyk.....kGGGGGk|..k......kkkkkkk", {"w": "#f4f8ff", "g": "#9fb2c8", "y": "#e8b440", "b": "#7a4a22", "G": "#5ad070"}], "survive": ["kkkkkkkkkkkkkkkk|kbbbbbbbbbbbbbbk|.kkkkkkkkkkkkkk.|..kwssssssssgk..|..kwssssssssgk..|...kwssssssgk...|....kwssssgk....|.....kwssgk.....|.....kw.sgk.....|....kw..s.gk....|...kw...s..gk...|..kw...sss..gk..|..kwsssssssssk..|.kkkkkkkkkkkkkk.|kbbbbbbbbbbbbbbk|kkkkkkkkkkkkkkkk", {"b": "#8a5a2a", "s": "#f0c060", "w": "#e8f6ff", "g": "#9ab8cc"}], "defend": [".....kkkkkk.....|....kwccccck....|...kwccccccdk...|...kcwccccddk...|..kccccccdddk...|..kkkkkkkkkkkk..|..ksssssssssk...|..ksbbbbbbbsk...|..ksbbbybbbsk...|..ksbbyyybbsk...|..ksbbbybbbsk...|...ksbbbbbsk....|....ksbbbsk.....|.....ksssk......|......kkk.......|................", {"w": "#ffffff", "c": "#8fe8ff", "d": "#3a9ac8", "s": "#c8ccd8", "b": "#3a5aa8", "y": "#ffd24a"}], "escape": ["...kkkkkkkkkk...|..kssssssssssk..|.ksskkkkkkkkssk.|.kskyyyyyyyyksk.|.kskyyyyyyyyksk.|.kskyyyywyyyksk.|.kskyyyywwyyksk.|.kskwwwwwwwyksk.|.kskwwwwwwwwksk.|.kskwwwwwwwyksk.|.kskyyyywwyyksk.|.kskyyyywyyyksk.|.kskyyyyyyyyksk.|.kskyyyyyyyyksk.|.kssssssssssssk.|.kkkkkkkkkkkkkk.", {"s": "#7a6a8a", "y": "#a070e0", "w": "#ffffff"}], "elite": ["..y....y....y...|..yy..yyy..yy...|..yyyyyryyyyy...|..kkkkkkkkkkk...|.kpppppppppppk..|kppppppppppppk..|kpkkkppppkkkpk..|kpkrkppppkrkpk..|kppppppppppppk..|kpppkkkkkkpppk..|kppkwkwkwkkppk..|kpppkkkkkkpppk..|.kpppppppppppk..|..kkkkkkkkkkk...|................|................", {"y": "#ffd24a", "r": "#e04050", "p": "#8a5ac8", "w": "#ffffff"}], "hunt": ["................|..kk........kk..|.kwwk......kwwk.|.kwwwk.kk.kwwwk.|..kwwkkyykkwwk..|...kwkyyyykwk...|....kyykkyyk....|....kykwkwyk....|....kyyyyyyk....|....kyykkyyk....|.....kyyyyk.....|..o...kkkk...o..|.ooo........ooo.|..o....o.....o..|.......ooo......|........o.......", {"w": "#cfefff", "y": "#ffd24a", "o": "#fff3a0"}], "waves": ["................|................|....w..w..w.....|...w..w..w......|................|................|...........kkkk.|..........kRRRRk|..........kRRRRk|......kkk.kRRRRk|.....kOOOkkwRRwk|.kkk.kOOOkkkRRkk|kGGGkkwOwkkRRRRk|kwGwkkOOOkkRRRRk|kGGGkkOOOkkRRRRk|kkkkkkkkkkkkkkkk", {"R": "#d04050", "O": "#e08a30", "G": "#5ad070", "w": "#fff3a0"}], "boss": ["..k..........k..|.krk........krk.|.krrk.kkkk.krrk.|..krkkwwwwkkrk..|...kwwwwwwwwk...|..kwwwwwwwwwwk..|..kwkkkwwkkkwk..|..kwkrrkwkrrkwk.|..kwkkkwwkkkwk..|..kwwwwkkwwwwk..|...kwwwwwwwwk...|...kwkwkwkwkk...|....kwkwkwkk....|.....kkkkkk.....|................|................", {"w": "#ece6dc", "r": "#ff3040"}], "lock": ["................|.....kkkkkk.....|....kssssssk....|...kskkkkkksk...|...ksk....ksk...|...ksk....ksk...|..kkkkkkkkkkkk..|..kyyyyyyyyyyk..|..kywyyyyyyyyk..|..kyyyykkyyyyk..|..kyyyykkyyyyk..|..kyyyyykyyyyk..|..kdyyyyyyyydk..|..kddddddddddk..|..kkkkkkkkkkkk..|................", {"s": "#aab0c0", "y": "#e0b040", "w": "#fff0b0", "d": "#a07018"}]};
+const w3IconUrl = {};
+function w3Icon(type) {
+  if (!w3IconUrl[type]) { const [m, P] = W3_ICON_MAP[type], c = document.createElement("canvas"); c.width = c.height = 16; const g = c.getContext("2d");
+    m.split("|").forEach((r, y) => [...r].forEach((k, x) => { const col = k === "k" ? "#1a1214" : P[k]; if (col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); } }));
+    w3IconUrl[type] = c.toDataURL(); }
+  return `<img class="w3-ic" alt="" src="${w3IconUrl[type]}">`;
+}
 const W3_TYPES = {
   kill: ["⚔️", "섬멸"], survive: ["⏳", "생존"], defend: ["💎", "방어"], escape: ["🏃", "돌파"],
   elite: ["👑", "정예"], hunt: ["🎯", "사냥"], waves: ["🌊", "연전"], boss: ["💀", "보스"],
@@ -11799,11 +11809,11 @@ function w3View() {
   if (!w3Open()) return `<div class="zone w2lock"><h3>월드 3: 무너진 차원</h3><p>해금 조건: <b>별의 던전</b> 클리어</p><p>스테이지 50개 · 상한 동기화 · 검 최대 +150</p></div>`;
   const ch = W3_CH[0], st = W3_STAGES[1], stars = w3ChStars(1);
   const nodes = st.map((d, i) => {
-    const n = i + 1, best = w3Best(1, n), open = w3Unlocked(1, n), [ic] = W3_TYPES[d.type];
+    const n = i + 1, best = w3Best(1, n), open = w3Unlocked(1, n);
     return `<button class="w3n ${open ? "" : "lock"} ${best ? "done" : ""} ${w3Sel === n ? "sel" : ""} ${d.type === "boss" ? "boss" : ""}" data-w3sel="${n}" ${open ? "" : "disabled"}>
-      <span class="ic">${open ? ic : "🔒"}</span><b>1-${n}</b><small>${best ? "★".repeat(best) + "☆".repeat(3 - best) : open ? "도전!" : ""}</small></button>`;
+      <span class="ic">${w3Icon(open ? d.type : "lock")}</span><b>1-${n}</b><small>${best ? "★".repeat(best) + "☆".repeat(3 - best) : open ? "도전!" : ""}</small></button>`;
   }).join("");
-  const sel = st[w3Sel - 1], open = w3Unlocked(1, w3Sel), best = w3Best(1, w3Sel), [ic, tn] = W3_TYPES[sel.type];
+  const sel = st[w3Sel - 1], open = w3Unlocked(1, w3Sel), best = w3Best(1, w3Sel), [, tn] = W3_TYPES[sel.type];
   const chests = W3_CHESTS.map((c, i) => `<span class="${(state.w3.chests[1] || []).includes(i) ? "on" : ""}">★${c.need} ${c.text}</span>`).join("");
   const goal = { kill: `몹 ${sel.need}마리 처치`, survive: `${sel.dur}초 버티기`, defend: `${sel.dur}초 동안 수정 등불 지키기`, escape: "거울 표식 5개를 켜고 출구까지 가기",
     elite: `정예 ${sel.elites?.length}마리 처치`, hunt: `${sel.limit}초 안에 보물 요정 잡기`, waves: `웨이브 ${sel.waves?.length}번 막기`, boss: `${W3_MOB[sel.boss]?.name} 처치` }[sel.type];
@@ -11812,7 +11822,7 @@ function w3View() {
     <div class="w3-chests">${chests}</div>
     <div class="w3-map">${nodes}</div>
     <div class="w3-card ${sel.type === "boss" ? "boss" : ""}">
-      <div class="w3-t"><span>${ic} ${tn}</span><b>1-${w3Sel} ${sel.name}</b>${best ? `<em>${"★".repeat(best)}${"☆".repeat(3 - best)}</em>` : ""}</div>
+      <div class="w3-t"><span>${w3Icon(sel.type)} ${tn}</span><b>1-${w3Sel} ${sel.name}</b>${best ? `<em>${"★".repeat(best)}${"☆".repeat(3 - best)}</em>` : ""}</div>
       ${sel.desc ? `<p>${sel.desc}</p>` : ""}
       <ul><li>목표: ${goal}${w3NoRevive(sel) ? " · <b>부활 금지</b>" : ""}</li><li>★ 클리어 · ★ 체력 50% 이상 남기기 · ★ ${sel.par}초 안에</li>
         <li>${best ? "다시 깨기: 룬석 3 · 소울 5" : `첫 클리어: 별의 파편 ${15 + 5 * w3Sel} · 룬석 ${10 + 2 * w3Sel} · 강화석 8 · 소울 40${sel.type === "boss" ? " · 뽑기권 1" : ""}`}${sel.type === "boss" ? ` · 매번 ${matName(ch.mat)} 1~5개${w3Sel === 10 ? "(+2)" : ""} · 뽑기권 25%` : ""}</li></ul>
@@ -12216,14 +12226,14 @@ w3View = function () {
   if (!w3ChOpen(w3Ch)) w3Ch = 1;
   const ch = W3_CH[w3Ch - 1], st = W3_STAGES[w3Ch], stars = w3ChStars(w3Ch);
   if (w3Sel > st.length) w3Sel = 1;
-  const tabs = `<div class="seg w3-chs">${W3_CH.map(c => `<button data-w3ch="${c.n}" aria-selected="${c.n === w3Ch}" ${w3ChOpen(c.n) ? "" : "disabled"}>${w3ChOpen(c.n) ? `${c.n}장` : c.n > W3_OPEN_CH ? `${c.n}장 준비 중` : `${c.n}장 🔒`}</button>`).join("")}<button data-w3mark aria-selected="${w3MarkOpen}">각인</button></div>`;
+  const tabs = `<div class="seg w3-chs">${W3_CH.map(c => `<button data-w3ch="${c.n}" aria-selected="${c.n === w3Ch}" ${w3ChOpen(c.n) ? "" : "disabled"}>${w3ChOpen(c.n) ? `${c.n}장` : c.n > W3_OPEN_CH ? `${c.n}장 준비 중` : `${c.n}장 ${w3Icon("lock")}`}</button>`).join("")}<button data-w3mark aria-selected="${w3MarkOpen}">각인</button></div>`;
   if (w3MarkOpen) return tabs + markView();
   const nodes = st.map((d, i) => {
-    const n = i + 1, best = w3Best(w3Ch, n), open = w3Unlocked(w3Ch, n), [ic] = W3_TYPES[d.type];
+    const n = i + 1, best = w3Best(w3Ch, n), open = w3Unlocked(w3Ch, n);
     return `<button class="w3n ${open ? "" : "lock"} ${best ? "done" : ""} ${w3Sel === n ? "sel" : ""} ${d.type === "boss" ? "boss" : ""}" data-w3sel="${n}" ${open ? "" : "disabled"}>
-      <span class="ic">${open ? ic : "🔒"}</span><b>${w3Ch}-${n}</b><small>${best ? "★".repeat(best) + "☆".repeat(3 - best) : open ? "도전!" : ""}</small></button>`;
+      <span class="ic">${w3Icon(open ? d.type : "lock")}</span><b>${w3Ch}-${n}</b><small>${best ? "★".repeat(best) + "☆".repeat(3 - best) : open ? "도전!" : ""}</small></button>`;
   }).join("");
-  const sel = st[w3Sel - 1], open = w3Unlocked(w3Ch, w3Sel), best = w3Best(w3Ch, w3Sel), [ic, tn] = W3_TYPES[sel.type];
+  const sel = st[w3Sel - 1], open = w3Unlocked(w3Ch, w3Sel), best = w3Best(w3Ch, w3Sel), [, tn] = W3_TYPES[sel.type];
   const chests = W3_CHESTS.map((c, i) => `<span class="${(state.w3.chests[w3Ch] || []).includes(i) ? "on" : ""}">★${c.need} ${c.text}</span>`).join("");
   const goal = { kill: `몹 ${sel.need}마리 처치`, survive: `${sel.dur}초 버티기`, defend: `${sel.dur}초 동안 수정 지키기`, escape: "표식 5개를 켜고 출구까지 가기",
     elite: `정예 ${sel.elites?.length}마리 처치`, hunt: `${sel.limit}초 안에 보물 요정 잡기`, waves: `웨이브 ${sel.waves?.length}번 막기`, boss: `${W3_MOB[sel.boss]?.name} 처치` }[sel.type];
@@ -12232,7 +12242,7 @@ w3View = function () {
     <div class="w3-chests">${chests}</div>
     <div class="w3-map">${nodes}</div>
     <div class="w3-card ${sel.type === "boss" ? "boss" : ""}">
-      <div class="w3-t"><span>${ic} ${tn}</span><b>${w3Ch}-${w3Sel} ${sel.name}</b>${best ? `<em>${"★".repeat(best)}${"☆".repeat(3 - best)}</em>` : ""}</div>
+      <div class="w3-t"><span>${w3Icon(sel.type)} ${tn}</span><b>${w3Ch}-${w3Sel} ${sel.name}</b>${best ? `<em>${"★".repeat(best)}${"☆".repeat(3 - best)}</em>` : ""}</div>
       ${sel.desc ? `<p>${sel.desc}</p>` : ""}
       <ul><li>목표: ${goal}${w3NoRevive(sel) ? " · <b>부활 금지</b>" : ""}</li><li>★ 클리어 · ★ 체력 50% 이상 남기기 · ★ ${sel.par}초 안에</li>
         <li>${best ? "다시 깨기: 룬석 3 · 소울 5" : `첫 클리어: 별의 파편 ${w3FirstStar(w3Ch, w3Sel)} · 룬석 ${w3FirstRune(w3Ch, w3Sel)} · 강화석 8 · 소울 40${sel.type === "boss" ? " · 뽑기권 1" : ""}`}${sel.type === "boss" ? ` · 매번 ${matName(ch.mat)} 1~5개${w3Sel === 10 ? "(+2)" : ""} · 뽑기권 25%` : ""}</li></ul>
