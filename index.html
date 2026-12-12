@@ -960,7 +960,7 @@ body.pxui .te { stroke-linecap: square; }
   </div>
   <div class="sound-panel" id="sound-panel" hidden>
     <label class="sound-row" style="justify-content: flex-start"><input type="checkbox" id="sound-on"> 소리 켜기</label>
-    <label class="sound-row" id="pxui-row" style="justify-content: flex-start" hidden><input type="checkbox" id="pxui-on"> 도트 화면 (테스트 서버)</label>
+    <label class="sound-row" id="pxui-row" style="justify-content: flex-start"><input type="checkbox" id="pxui-on"> 도트 화면</label>
     <label class="sound-row" for="sound-sfx">효과음 <input type="range" id="sound-sfx" min="0" max="100"></label>
     <label class="sound-row" for="sound-music">배경음악 <input type="range" id="sound-music" min="0" max="100"></label>
     <p class="hint">화면을 한 번 누른 뒤부터 소리가 나요. 설정은 이 기기에 저장돼요.</p>
@@ -1147,7 +1147,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v274";
+const GAME_VERSION = "v275";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1576,7 +1576,11 @@ const skinOn = () => state.skin && state.skins?.[state.skin] ? state.skin : null
 
 // ── 도트 화면 (테스트 서버 전용) ── 강화 화면부터 도트 그림·도트 글꼴로. 설정의 "도트 화면"으로 켜고 끔 (v238)
 // 그림은 기존 SVG를 작은 크기로 그린 뒤, 정해진 색으로만 바꾸고 검은 외곽선을 붙여 3배로 키운다
-const PX = () => TEST && !!state.pxui;
+// 도트 화면이 기본 (v274). 켜기/끄기는 소리 설정처럼 이 기기에만 저장
+const PX_KEY = "sword-forge-pxui";
+let pxPref = true;
+try { pxPref = localStorage.getItem(PX_KEY) !== "0"; } catch {}
+const PX = () => pxPref;
 const pxRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const pxMix = (a, b, p) => "#" + pxRgb(a).map((v, i) => Math.round(v * p + pxRgb(b)[i] * (1 - p)).toString(16).padStart(2, "0")).join("");
 const PX_BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
@@ -4819,12 +4823,12 @@ function syncSoundUI() {
 }
 $("sound-btn").addEventListener("click", () => {
   const open = $("sound-panel").hidden;
-  $("sound-panel").hidden = !open;
+  $("sound-panel").hidden = !open; $("pxui-on").checked = PX();
   $("sound-btn").setAttribute("aria-expanded", String(open));
 });
 $("sound-on").addEventListener("change", e => { audio.on = e.target.checked; saveAudio(); syncSoundUI(); });
-if (TEST) { $("pxui-row").hidden = false; $("pxui-on").checked = !!state.pxui; }
-$("pxui-on").addEventListener("change", e => { state.pxui = e.target.checked; persist(); render(); pxRefresh(); });
+$("pxui-on").checked = PX();
+$("pxui-on").addEventListener("change", e => { pxPref = e.target.checked; try { localStorage.setItem(PX_KEY, pxPref ? "1" : "0"); } catch {} render(); pxRefresh(); });
 $("sound-sfx").addEventListener("input", e => { audio.sfx = e.target.value / 100; saveAudio(); });
 $("sound-sfx").addEventListener("change", () => sfx("coin"));
 $("sound-music").addEventListener("input", e => { audio.music = e.target.value / 100; saveAudio(); });
