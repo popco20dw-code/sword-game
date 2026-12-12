@@ -1147,7 +1147,7 @@ body.pxui .te { stroke-linecap: square; }
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v272";
+const GAME_VERSION = "v273";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1708,7 +1708,7 @@ function pxGachaSetup() {
 // 테두리 있는 칸·버튼을 찾아 계단식 테두리(.pxf)를 붙인다. 새로 생기는 화면도 MutationObserver로 따라감
 const PX_SKIP = "header, .savebar, .journey, #forge, .tabs, svg";
 // 도트 화면: 글자 속 그림 문자(⚔ ⏳ 💎 🔒 🏆 …)를 도트 그림으로 바꿔 끼움 (v271)
-const PX_EMO = {"⚔": ["w..........w|ww........ww|.ww......ww.|..ww....ww..|...ww..ww...|....wwww....|....wwww....|...yy..yy...|..yyy..yyy..|.bb......bb.|bb........bb|b..........b", {"w": "#e8eef5", "y": "#e0b040", "b": "#6a4020"}], "⏳": ["yyyyyyyyyyyy|.y........y.|.ygssssssgy.|..ygssssgy..|...ygssgy...|....yssy....|....ygsy....|...yg.sgy...|..yg..s.gy..|.ygg.sss.gy.|.yssssssssy.|yyyyyyyyyyyy", {"y": "#c08a20", "s": "#f0c060", "g": "#cfe8f5"}], "💎": ["............|...dddddd...|..dwcccwcd..|.dwcccccwcd.|dddddddddddd|.dccwcccccd.|..dccwcccd..|...dccwcd...|....dccd....|.....dd.....|............|............", {"d": "#3a9ac8", "c": "#8fe8ff", "w": "#ffffff"}], "🏃": ["......ss....|......ss....|....rrr.....|...rrrrr.s..|..s.rrrrs...|....rrr.....|....rrr.....|...kk.kk....|..kk...kk...|.kk.....k...|k.......kk..|............", {"s": "#f0c090", "r": "#e05050", "k": "#3a2a2a"}], "👑": ["............|y....y....y.|yy..yyy..yy.|yyy.yyy.yyy.|yyyyyyyyyyy.|yyryyyyyryy.|yyyyyyyyyyy.|ooooooooooo.|............", {"y": "#ffd24a", "o": "#c08a20", "r": "#e04050"}], "🎯": ["...rrrrrr...|..rwwwwwwr..|.rwwrrrrwwr.|rwwrwwwwrwwr|rwrwwrrwwrwr|rwrwrrrrwrwr|rwrwrrrrwrwr|rwrwwrrwwrwr|rwwrwwwwrwwr|.rwwrrrrwwr.|..rwwwwwwr..|...rrrrrr...", {"r": "#e04040", "w": "#ffffff"}], "🌊": ["............|......www...|....wwlllw..|...wllbbbll.|..wlbb...bl.|.wlb....bb..|wlbb...bbb..|lbbb.bbbbb..|bbbbbbbbbbbb|bbbbbbbbbbbb|............", {"b": "#3a8ad8", "l": "#8fd0ff", "w": "#ffffff"}], "💀": ["...wwwwww...|..wwwwwwww..|.wwwwwwwwww.|.wkkwwwwkkw.|.wkkwwwwkkw.|.wwwwkkwwww.|..wwwwwwww..|...wkwkwkw..|...wwwwwww..|............", {"w": "#e8e8e0", "k": "#1a1410"}], "🔒": ["...dddddd...|..dd....dd..|..d......d..|..d......d..|.yyyyyyyyyy.|.yyyykkyyyy.|.yyyykkyyyy.|.yyyyykyyyy.|.yyyyyyyyyy.|.dddddddddd.", {"y": "#e0b040", "d": "#8a6018", "k": "#2a1a08"}], "🏆": ["yyyyyyyyyyyy|y.yyyyyyyy.y|y.yyyyyyyy.y|.y.yyyyyy.y.|...yyyyyy...|....yyyy....|.....yy.....|.....yy.....|...dddddd...|...dddddd...", {"y": "#ffd24a", "d": "#8a6018"}], "📜": [".dddddddddd.|dppppppppppd|.dpkkkkkkpd.|.dppppppppd.|.dpkkkkkppd.|.dppppppppd.|.dpkkkkkkpd.|.dppppppppd.|dddddddddddd", {"p": "#f0e0b8", "d": "#b89058", "k": "#6a4a28"}], "🌙": ["....yyyy....|..yyyy......|.yyy........|.yyy........|yyy.........|yyy.........|yyy.........|.yyy........|.yyyy.....y.|..yyyyyyyy..|....yyyy....", {"y": "#ffe080"}]};
+const PX_EMO = {"⚠": [".....kk.....|....kyyk....|....kyyk....|...kyyyyk...|...kykkyk...|..kyykkyyk..|..kyykkyyk..|.kyyykkyyyk.|.kyyyyyyyyk.|kyyyykkyyyyk|kyyyyyyyyyyk|kkkkkkkkkkkk", {"y": "#ffc830", "k": "#3a2a10"}], "⚔": ["w..........w|ww........ww|.ww......ww.|..ww....ww..|...ww..ww...|....wwww....|....wwww....|...yy..yy...|..yyy..yyy..|.bb......bb.|bb........bb|b..........b", {"w": "#e8eef5", "y": "#e0b040", "b": "#6a4020"}], "⏳": ["yyyyyyyyyyyy|.y........y.|.ygssssssgy.|..ygssssgy..|...ygssgy...|....yssy....|....ygsy....|...yg.sgy...|..yg..s.gy..|.ygg.sss.gy.|.yssssssssy.|yyyyyyyyyyyy", {"y": "#c08a20", "s": "#f0c060", "g": "#cfe8f5"}], "💎": ["............|...dddddd...|..dwcccwcd..|.dwcccccwcd.|dddddddddddd|.dccwcccccd.|..dccwcccd..|...dccwcd...|....dccd....|.....dd.....|............|............", {"d": "#3a9ac8", "c": "#8fe8ff", "w": "#ffffff"}], "🏃": ["......ss....|......ss....|....rrr.....|...rrrrr.s..|..s.rrrrs...|....rrr.....|....rrr.....|...kk.kk....|..kk...kk...|.kk.....k...|k.......kk..|............", {"s": "#f0c090", "r": "#e05050", "k": "#3a2a2a"}], "👑": ["............|y....y....y.|yy..yyy..yy.|yyy.yyy.yyy.|yyyyyyyyyyy.|yyryyyyyryy.|yyyyyyyyyyy.|ooooooooooo.|............", {"y": "#ffd24a", "o": "#c08a20", "r": "#e04050"}], "🎯": ["...rrrrrr...|..rwwwwwwr..|.rwwrrrrwwr.|rwwrwwwwrwwr|rwrwwrrwwrwr|rwrwrrrrwrwr|rwrwrrrrwrwr|rwrwwrrwwrwr|rwwrwwwwrwwr|.rwwrrrrwwr.|..rwwwwwwr..|...rrrrrr...", {"r": "#e04040", "w": "#ffffff"}], "🌊": ["............|......www...|....wwlllw..|...wllbbbll.|..wlbb...bl.|.wlb....bb..|wlbb...bbb..|lbbb.bbbbb..|bbbbbbbbbbbb|bbbbbbbbbbbb|............", {"b": "#3a8ad8", "l": "#8fd0ff", "w": "#ffffff"}], "💀": ["...wwwwww...|..wwwwwwww..|.wwwwwwwwww.|.wkkwwwwkkw.|.wkkwwwwkkw.|.wwwwkkwwww.|..wwwwwwww..|...wkwkwkw..|...wwwwwww..|............", {"w": "#e8e8e0", "k": "#1a1410"}], "🔒": ["...dddddd...|..dd....dd..|..d......d..|..d......d..|.yyyyyyyyyy.|.yyyykkyyyy.|.yyyykkyyyy.|.yyyyykyyyy.|.yyyyyyyyyy.|.dddddddddd.", {"y": "#e0b040", "d": "#8a6018", "k": "#2a1a08"}], "🏆": ["yyyyyyyyyyyy|y.yyyyyyyy.y|y.yyyyyyyy.y|.y.yyyyyy.y.|...yyyyyy...|....yyyy....|.....yy.....|.....yy.....|...dddddd...|...dddddd...", {"y": "#ffd24a", "d": "#8a6018"}], "📜": [".dddddddddd.|dppppppppppd|.dpkkkkkkpd.|.dppppppppd.|.dpkkkkkppd.|.dppppppppd.|.dpkkkkkkpd.|.dppppppppd.|dddddddddddd", {"p": "#f0e0b8", "d": "#b89058", "k": "#6a4a28"}], "🌙": ["....yyyy....|..yyyy......|.yyy........|.yyy........|yyy.........|yyy.........|yyy.........|.yyy........|.yyyy.....y.|..yyyyyyyy..|....yyyy....", {"y": "#ffe080"}]};
 const pxEmoUrl = {}, PX_EMO_RE = new RegExp(`(${Object.keys(PX_EMO).join("|")})\uFE0F?`, "g");
 function pxEmoImg(ch) {
   if (!pxEmoUrl[ch]) { const [m, P] = PX_EMO[ch], rows = m.split("|"), c = document.createElement("canvas"); c.width = 12; c.height = 12; const g = c.getContext("2d");
@@ -1718,7 +1718,7 @@ function pxEmoImg(ch) {
 }
 function pxEmoji(root) {
   const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hits = [];
-  while (tw.nextNode()) { const n = tw.currentNode; PX_EMO_RE.lastIndex = 0; if (PX_EMO_RE.test(n.data) && !n.parentElement?.closest("script,style,textarea,option")) hits.push(n); }
+  while (tw.nextNode()) { const n = tw.currentNode; PX_EMO_RE.lastIndex = 0; if (PX_EMO_RE.test(n.data) && !n.parentElement?.closest("script,style,textarea,option,svg")) hits.push(n); }
   for (const n of hits) { const f = document.createDocumentFragment(); let last = 0; n.data.replace(PX_EMO_RE, (m, ch, i) => { f.append(n.data.slice(last, i), pxEmoImg(ch)); last = i + m.length; return m; });
     f.append(n.data.slice(last)); n.replaceWith(f); }
 }
@@ -6078,15 +6078,19 @@ function treeShell() {
     return `<text class="tlab" x="${Math.cos(a) * R}" y="${Math.sin(a) * R}" fill="${br.color}">${br.name}</text>`; }).join("");
   const edges = T_EDGES.map(([a, b], i) => { const p = P(a), q = P(b);
     return `<line class="te" data-te="${i}" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>`; }).join("");
+  const px = PX();
   const nodes = Object.values(TREE).map(n => {
     const r = n.kind === "major" ? 30 : 19;
     const [ek, ev] = n.eff?.[0] ?? [];
     const words = n.major ? n.major.split(" ")
       : ek === "red" && ev < 0 ? ["⚠ 받는 피해", "+" + fmt(-ev)]
       : [(n.kind === "curse" ? "⚠ " : "") + TSTAT[ek][1], (ev >= 0 ? "+" : "−") + fmt(Math.abs(ev))];
+    // 도트 화면: 글꼴에 ⚠가 없어 네모로 보이므로 글자에서 빼고 직접 그린 경고 표시를 원 오른쪽 위에 붙임
+    const warn = px && words[0].startsWith("⚠ ");
+    if (warn) words[0] = words[0].slice(2);
     const text = words.map((w, i) => `<tspan x="0" dy="${i ? 1.1 : (1 - words.length) * 0.55 + 0.35}em">${w}</tspan>`).join("");
     return `<g class="tn ${n.kind}" data-tnode="${n.id}" transform="translate(${n.x},${n.y})" style="--c:${n.br.color}">
-      ${n.kind === "major" ? tnCircle("halo", r + 7) : ""}${tnCircle("body", r)}<text>${text}</text></g>`;
+      ${n.kind === "major" ? tnCircle("halo", r + 7) : ""}${tnCircle("body", r)}<text>${text}</text>${warn ? `<image href="${pxEmoImg("⚠").src}" x="${r - 12}" y="${-r - 4}" width="16" height="16" style="image-rendering:pixelated"/>` : ""}</g>`;
   }).join("");
   return `<div class="skills-head"><h3>스킬 트리</h3><span id="t-have"></span></div>
     <p class="hint">드래그: 이동 · 두 손가락(휠): 확대 · <b>이어진 노드</b>만 습득 가능 · 바깥일수록 비쌈 · ★ 큰 능력 앞에 ⚠ 대가</p>
