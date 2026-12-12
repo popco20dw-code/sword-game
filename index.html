@@ -1178,7 +1178,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v284";
+const GAME_VERSION = "v285";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1672,8 +1672,10 @@ function pxPaint(el, kind, tier, sk, key) {
   const pal = big ? [pxMix(c, "#ffffff", .42), c, pxMix(c, "#000000", .68), pxMix(c, "#000000", .45), m, pxMix(m, "#ffffff", .5), pxMix(m, "#000000", .55),
     "#4a2f1a", "#7a5230", "#6b4526", "#ffffff"] : null;
   if (sk) {
-    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; cv.style.width = cw * (big ? 3 : 2) + "px"; cv.style.height = ch * (big ? 3 : 2) + "px";
-    const g = cv.getContext("2d"), draw = () => { g.clearRect(0, 0, cw, ch); const w = ch * DK_IMG.width / DK_IMG.height; g.drawImage(DK_IMG, (cw - w) / 2, 0, w, ch); pxQuant(g, cw, ch, null, "#120806", 110); pxCache.set(ck, cv); put(cv); };
+    // v285: 큰 그림은 3배 대신 2배 칸으로 (71칸으로 줄이면 용왕검 무늬가 뭉개져 깨져 보였음)
+    const sc = big ? 2 : 2, kw = big ? 60 : cw, kh = big ? 106 : ch;
+    const cv = document.createElement("canvas"); cv.width = kw; cv.height = kh; cv.style.width = kw * sc + "px"; cv.style.height = kh * sc + "px";
+    const g = cv.getContext("2d"), draw = () => { g.clearRect(0, 0, kw, kh); const w = kh * DK_IMG.width / DK_IMG.height; g.imageSmoothingQuality = "high"; g.drawImage(DK_IMG, (kw - w) / 2, 0, w, kh); pxQuant(g, kw, kh, null, "#120806", 110); pxCache.set(ck, cv); put(cv); };
     DK_IMG.complete ? draw() : DK_IMG.addEventListener("load", draw, { once: true });
     return;
   }
