@@ -1184,7 +1184,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v287";
+const GAME_VERSION = "v288";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -14581,9 +14581,10 @@ const raidWeek = () => { const d = kstDate(); d.setUTCDate(d.getUTCDate() - (d.g
 function raidPool() {
   const wk = raidWeek(), R = state.raid;
   let total = (R?.wk === wk ? R.dmg + (TEST ? R.adj || 0 : 0) : 0), n = R?.wk === wk && R.dmg > 0 ? 1 : 0;
+  const gen = rtGen();
   for (const p of TEST ? rtPlayers : players) {
     const x = p.raid;
-    if (p.id === me.id || !x || x.wk !== wk || !!x.test !== TEST || !(+x.dmg > 0)) continue;
+    if (p.id === me.id || !x || x.wk !== wk || !!x.test !== TEST || !(+x.dmg > 0) || (TEST && (x.gen | 0) !== gen)) continue;
     total += +x.dmg; n++;
   }
   return { total, n, hp: Math.max(0, RAID_HP - total) };
@@ -14591,6 +14592,8 @@ function raidPool() {
 let raidKillMsg = false;
 // 테스트 서버 공동 체력 (v287): 친구 기록·계정 저장은 건드리지 않고, 레이드 피해만 Firebase raidTest/{아이디}에 따로 모음
 let rtPlayers = [], rt = null, rtErr = "";
+// 테스트 서버 '새 용' (v288): 누가 누르면 세대(gen)가 올라가고, 모두 지난 세대 피해·정산을 지우고 새 용부터
+const rtGen = () => TEST ? Math.max(state.raid?.gen | 0, ...rtPlayers.filter(p => p.raid?.wk === raidWeek()).map(p => p.raid.gen | 0)) : 0;
 async function connectRaidTest() {
   if (!TEST || typeof window.claude?.use === "function") return;
   try {
@@ -14610,7 +14613,7 @@ async function connectRaidTest() {
 function raidTestPush() {
   if (!rt) return;
   const R = state.raid;
-  rt.F.setDoc(rt.F.doc(rt.db, "raidTest/" + rt.uid), { nickname: state.nickname || "", raid: { wk: R?.wk || raidWeek(), dmg: Math.round(R?.dmg || 0), test: true }, updatedAt: Date.now() })
+  rt.F.setDoc(rt.F.doc(rt.db, "raidTest/" + rt.uid), { nickname: state.nickname || "", raid: { wk: R?.wk || raidWeek(), dmg: Math.round(R?.dmg || 0), test: true, gen: R?.gen | 0 }, updatedAt: Date.now() })
     .then(() => { if (rtErr) { rtErr = ""; } }).catch(e => { rtErr = e?.code || "error"; if (huntWorld === "raid" && !run) renderZones(); });
 }
 function raidState() {
@@ -14623,6 +14626,7 @@ function raidState() {
     if (prev) setTimeout(commit, 0);
   }
   if (R.day !== day) { R.day = day; R.used = 0; }
+  if (TEST && (R.gen | 0) < rtGen() && !run?.raid) { const g = rtGen(); R = state.raid = { wk, max: RAID_HP, hp: RAID_HP, dmg: 0, runs: 0, best: 0, killed: false, day, used: 0, gen: g }; setTimeout(() => { raidTestPush(); commit(); }, 0); }
   R.max = RAID_HP;
   const P = raidPool();
   R.hp = R.killed ? 0 : P.hp; R.n = P.n;
@@ -14642,7 +14646,7 @@ function raidView() {
   return `<div class="zone raid" style="--zc:#d8a040">
       <h3>레이드 · 고대 용왕</h3>
       <p>${TEST ? "테스트 서버 전용 (진짜 보스와 따로) · " : ""}모두 같이 깎는 체력 · 매주 월요일 새 보스</p>
-      ${TEST ? `<p>${rtErr ? `⚠ 테스트 공동 체력 연결 안 됨 (${esc(rtErr)}${rtErr === "permission-denied" ? " · Firebase 규칙에 raidTest 추가 필요" : ""})` : rt ? `테스트 공동 체력 연결됨 · ${rtPlayers.filter(p => p.raid?.wk === raidWeek() && p.raid.dmg > 0).map(p => esc(p.nickname || "?")).join(", ") || "아직 아무도 안 깎음"}` : "테스트 공동 체력 연결 중…"}</p>` : ""}
+      ${TEST ? `<p>${rtErr ? `⚠ 테스트 공동 체력 연결 안 됨 (${esc(rtErr)}${rtErr === "permission-denied" ? " · Firebase 규칙에 raidTest 추가 필요" : ""})` : rt ? `테스트 공동 체력 연결됨 · ${rtPlayers.filter(p => p.raid?.wk === raidWeek() && p.raid.dmg > 0 && (p.raid.gen | 0) === rtGen()).map(p => esc(p.nickname || "?")).join(", ") || "아직 아무도 안 깎음"}` : "테스트 공동 체력 연결 중…"}</p>` : ""}
       ${bar}
       <p>${R.killed ? "처치 완료 · 다음 주 월요일 새 보스" : `전체 체력 ${(g * 100).toFixed(1)}% (${compact(R.hp)} / ${compact(R.max)}) · ${RAID_PHASES[ph].name}`}</p>
       <p>이번 주 참여 ${R.n}명 · 내 누적 피해 ${compact(R.dmg)} (내 몫 ${(R.dmg / Math.max(1, R.lastTotal || R.dmg) * 100).toFixed(1)}%) · 최고 ${compact(R.best)} · 도전 ${R.runs}회</p>
@@ -14652,7 +14656,7 @@ function raidView() {
       <p>내용물: 뽑기권 ${RAID_BOX[0].ctickets}~${RAID_BOX[4].ctickets} · 별의 파편·룬석 ${RAID_BOX[0].star}~${RAID_BOX[4].star} · 고대 용왕검 ${RAID_BOX.map(b => b.skin + "%").join(" · ")} · 못 잡으면 깎은 비율만큼</p>
       ${raidPrevHtml(R)}
       <div class="raid-go"><button data-raid="go" ${left <= 0 || R.hp <= 0 ? "disabled" : ""}>도전</button>${TEST ? `<button class="tix" data-raid="tix">도전권 +3</button>` : ""}</div>
-      ${TEST ? `<div class="arche-acts"><span>테스트: 단계 고르기</span>${[0, 1, 2, 3].map(n => `<button data-raid="ph${n}">${n + 1}단계</button>`).join("")}<button data-raid="reset">초기화</button><button data-raid="skin">${state.skins?.dragonKing ? "스킨 빼앗기" : "스킨 받기"}</button></div>` : ""}
+      ${TEST ? `<div class="arche-acts"><span>테스트: 단계 고르기</span>${[0, 1, 2, 3].map(n => `<button data-raid="ph${n}">${n + 1}단계</button>`).join("")}<button data-raid="newboss">새 용 (모두)</button><button data-raid="reset">초기화</button><button data-raid="skin">${state.skins?.dragonKing ? "스킨 빼앗기" : "스킨 받기"}</button></div>` : ""}
 
     </div>`;
 }
@@ -14667,7 +14671,8 @@ function raidClick(k) {
   if (k === "go") return raidEnter();
   if (!TEST) return;   // 아래는 테스트 서버 전용 버튼
   if (k === "tix") R.used -= 3;   // 테스트 서버: 하루 3장 위로도 쌓임
-  else if (k === "reset") { state.raid = null; raidState(); raidTestPush(); }
+  else if (k === "reset") { const g = state.raid?.gen | 0; state.raid = null; raidState().gen = g; raidTestPush(); }
+  else if (k === "newboss") { const g = rtGen() + 1; state.raid = null; raidState().gen = g; raidTestPush(); }
   else if (k === "skin") { state.skins ||= {}; state.skins.dragonKing = !state.skins.dragonKing; if (!state.skins.dragonKing) state.skin = null; }
   else if (k.startsWith("ph")) { const n = +k.slice(2); R.killed = false; R.adj = 0; R.adj = RAID_HP * (1 - [1, 0.74, 0.49, 0.24][n]) - raidPool().total; }
   commit(); renderZones();
@@ -16207,7 +16212,7 @@ function normalize(s) {
     raid: s.raid && typeof s.raid === "object" && typeof s.raid.wk === "string"
       ? { wk: s.raid.wk, max: Math.max(1, +s.raid.max || 1), hp: Math.max(0, +s.raid.hp || 0), dmg: +s.raid.dmg || 0, runs: s.raid.runs | 0, best: +s.raid.best || 0,
           killed: !!s.raid.killed, day: String(s.raid.day || ""), used: clamp(s.raid.used | 0, -999, 99),
-          settled: !!s.raid.settled, lastTotal: +s.raid.lastTotal || 0, ...raidPrevN(s.raid), ...(TEST && +s.raid.adj ? { adj: +s.raid.adj } : {}) } : null,
+          settled: !!s.raid.settled, lastTotal: +s.raid.lastTotal || 0, ...raidPrevN(s.raid), ...(TEST && +s.raid.adj ? { adj: +s.raid.adj } : {}), ...(TEST && s.raid.gen > 0 ? { gen: s.raid.gen | 0 } : {}) } : null,
     w3: { best: Object.fromEntries(Object.entries(s.w3?.best || {}).filter(([k, v]) => TEST ? /^\d+-\d+$/.test(k) : +k.split('-')[0] <= W3_OPEN_CH).map(([k, v]) => [k, clamp(v | 0, 0, 3)])),
           chests: Object.fromEntries(Object.entries(s.w3?.chests || {}).map(([k, v]) => [k, Array.isArray(v) ? v.filter(x => Number.isInteger(x)) : []])),
           mark: Object.fromEntries(Object.keys(s.w3?.mark || {}).filter(id => /^[0-4][0-3]$/.test(id)).map(id => [id, true])) },
