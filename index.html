@@ -270,6 +270,7 @@ body.pxui .pxf { border-width: 2px !important;
   clip-path: polygon(2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 2px 2px); }
 body.pxui .pxf.pxb { box-shadow: inset 0 2px rgba(255, 255, 255, .09), inset 0 -2px rgba(0, 0, 0, .35); }
 body.pxui img { image-rendering: pixelated; }
+body.pxui .evo.dk img, body.pxui .rc-skin img { image-rendering: auto; }   /* 용왕검 그림은 원래 그림 그대로 (v292) */
 body.pxui .g-mini { background: var(--px-orb-g) center / 100% 100% no-repeat; image-rendering: pixelated; animation-timing-function: steps(4); }
 body.pxui .cg-orb-mini { background: var(--px-orb-c) center / 100% 100% no-repeat; image-rendering: pixelated; animation-timing-function: steps(4); }
 body.pxui .cg-orb { background: var(--orb) center / 100% 100% no-repeat; box-shadow: none; image-rendering: pixelated; }
@@ -1203,7 +1204,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v291";
+const GAME_VERSION = "v292";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -1627,7 +1628,7 @@ const DK_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGcAAAEsCAYAAADeqa
 const DK_IMG = new Image(); DK_IMG.src = DK_SRC;
 const SKIN_GLOW = "#ff8a3a";   // 용왕검 빛 색
 // 용왕검 그림 + 기본 검처럼 주변에서 반짝이는 별
-const skinSvg = () => `<svg viewBox="0 0 120 212"><image href="${DK_SRC}" x="23.6" y="0" width="72.8" height="212"/>${twinkles(6)}</svg>`;
+const skinSvg = () => `<svg viewBox="0 0 120 212"><image style="image-rendering:auto" href="${DK_SRC}" x="23.6" y="0" width="72.8" height="212"/>${twinkles(6)}</svg>`;
 const skinOn = () => state.skin && state.skins?.[state.skin] ? state.skin : null;
 
 // ── 도트 화면 (테스트 서버 전용) ── 강화 화면부터 도트 그림·도트 글꼴로. 설정의 "도트 화면"으로 켜고 끔 (v238)
@@ -3672,9 +3673,10 @@ function render() {
     const sk = kind === "sword" ? skinOn() : null, key = (PX() ? "px" : "") + kind + tier + (sk || "");
     if (el.dataset.key === key) return;
     el.dataset.key = key;
-    if (PX()) { el.style.setProperty("--c", sk ? SKIN_GLOW : COLORS[tier]); return pxPaint(el, kind, tier, sk, key); }
+    if (PX() && !sk) { el.style.setProperty("--c", COLORS[tier]); return pxPaint(el, kind, tier, sk, key); }   // v292: 용왕검은 도트 화면에서도 원래 그림
     el.innerHTML = sk ? skinSvg() : kind === "sword" ? swordSvg(tier) : pickSvg(tier);
     el.style.setProperty("--c", sk ? SKIN_GLOW : COLORS[tier]);
+    if (PX() && sk) { const v = el.querySelector("svg"), big = el.id === "art"; v.style.width = big ? "120px" : "30px"; v.style.height = big ? "212px" : "30px"; }   // 도트 화면 그림 칸은 크기가 정해져 있지 않음
   };
   const art = $("art");
   paint(art, current, t);
@@ -14158,12 +14160,12 @@ function draw() {
   const drawSword = () => {
   const reach = p.swing > 0 ? range * 0.85 : 30;
   const hx = p.x + Math.cos(bladeA) * 9, hy = p.y + Math.sin(bladeA) * 9;
-  if (r.skin && PX() && PX_SKIN.ok) {   // 도트 용왕검 (v262): 기본 칼처럼 손에 붙어서 휘두름
+  if (false && r.skin && PX() && PX_SKIN.ok) {   // 도트 용왕검 (v262). v292: 원래 그림이 이미 도트풍이라 도트 화면에서도 원래 그림 그대로 씀
     ctx.save(); ctx.shadowColor = SKIN_GLOW; ctx.shadowBlur = p.swing > 0 ? 12 : 5 + 2 * Math.sin(t * 3);
     pxSkinSword(hx, hy, bladeA, reach - 9); ctx.restore();
   } else if (r.skin) {   // 외형: 그림 검을 손잡이 기준으로 돌려 그림
     const L = (reach + 6) / r.skin.grip, wd = L * DK_IMG.width / (DK_IMG.height || 1);
-    ctx.save(); ctx.translate(hx, hy); ctx.rotate(bladeA + Math.PI / 2);
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(bladeA + Math.PI / 2); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
     ctx.shadowColor = "#ff7a3a"; ctx.shadowBlur = p.swing > 0 ? 14 : 6 + 3 * Math.sin(t * 3);   // 늘 은은하게 빛나고 휘두를 때 더 밝게
     if (DK_IMG.complete && DK_IMG.naturalWidth) ctx.drawImage(DK_IMG, -wd / 2, -L * r.skin.grip, wd, L);
     ctx.restore();
