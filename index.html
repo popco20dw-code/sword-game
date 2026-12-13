@@ -1238,7 +1238,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v297";
+const GAME_VERSION = "v298";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -4534,156 +4534,542 @@ function sfx(name) {
   play();
 }
 
-// ── 배경음악 ── EDM 엔진: 16분음표 단위로 미리 예약. 곡은 구간(인트로·빌드업·드롭·브레이크)으로 이루어지고,
-// 킥이 칠 때마다 다른 악기 볼륨이 눌렸다 올라오는 사이드체인, 빌드업에서 열리는 필터, 라이저·스네어 롤이 들어간다.
-// 리드 악보: [마디 안 16분음표 위치, MIDI 음, 길이(16분음표 수)]
-const SONGS = {
-  forge: { bpm: 122, swing: 0, root: 41, chords: [[60, 65, 69], [60, 64, 69], [62, 65, 69], [62, 65, 70]], bass: [41, 45, 38, 46],
-    lead: [[[0, 72, 4], [4, 69, 2], [6, 72, 2], [8, 74, 4], [12, 72, 4]], [[0, 76, 4], [4, 74, 2], [6, 72, 2], [8, 69, 8]],
-           [[0, 74, 4], [4, 72, 2], [6, 74, 2], [8, 77, 4], [12, 76, 4]], [[0, 74, 6], [6, 72, 2], [8, 70, 4], [12, 69, 4]]],
-    end: [[0, 72, 2], [2, 74, 2], [4, 72, 4], [8, 65, 8]], leadWave: "triangle", arpOct: 12,
-    form: [["intro", 4], ["groove", 8], ["drop", 8], ["break", 4], ["groove", 4], ["drop", 8]] },
-  hunt: { bpm: 138, root: 45, chords: [[57, 60, 64], [57, 60, 65], [55, 60, 64], [55, 59, 62]], bass: [45, 41, 48, 43],
-    lead: [[[0, 72, 3], [3, 74, 3], [6, 76, 2], [8, 79, 4], [12, 76, 2], [14, 74, 2]], [[0, 72, 3], [3, 74, 3], [6, 76, 2], [8, 77, 4], [12, 76, 4]],
-           [[0, 72, 3], [3, 74, 3], [6, 76, 2], [8, 79, 3], [11, 81, 3], [14, 79, 2]], [[0, 76, 4], [4, 74, 4], [8, 71, 6], [14, 74, 2]]],
-    end: [[0, 76, 2], [2, 74, 2], [4, 72, 4], [8, 69, 8]], leadWave: "sawtooth", arpOct: 12,
-    form: [["intro", 8], ["build", 8], ["drop", 16], ["break", 8], ["build", 8], ["drop", 16]] },
-  boss: { bpm: 156, root: 38, chords: [[62, 65, 69], [62, 65, 70], [62, 67, 70], [61, 64, 69]], bass: [38, 46, 43, 45],
-    lead: [[[0, 74, 2], [2, 74, 1], [3, 77, 2], [5, 74, 1], [6, 81, 2], [8, 79, 2], [10, 77, 2], [12, 76, 2], [14, 77, 2]],
-           [[0, 74, 2], [2, 74, 1], [3, 77, 2], [5, 74, 1], [6, 82, 2], [8, 81, 4], [12, 77, 4]],
-           [[0, 79, 2], [2, 79, 1], [3, 82, 2], [5, 79, 1], [6, 86, 2], [8, 84, 2], [10, 82, 2], [12, 81, 4]],
-           [[0, 81, 3], [3, 79, 3], [6, 77, 2], [8, 76, 4], [12, 73, 4]]],
-    end: [[0, 81, 2], [2, 82, 2], [4, 81, 2], [6, 79, 2], [8, 74, 8]], leadWave: "sawtooth", arpOct: 12, hard: true,
-    form: [["intro", 4], ["build", 4], ["drop", 16], ["break", 4], ["build", 4], ["drop", 16]] },
+// ── 배경음악 ── (v298) 실제 악기 흉내 합성 엔진. 테마 두 가지(오케스트라·록 밴드)가 돌아가며 나옴:
+// 대장간 쪽 화면에 들어올 때마다, 사냥은 한 판 시작할 때마다 테마를 새로 뽑고 그 판의 사냥터·보스전 곡은 같은 테마로 묶음
+// ── 배경음악 엔진 (실제 악기 흉내) ── 현 튕김(Karplus-Strong)·피아노(배음 합성)는 미리 음 하나씩 만들어 두고,
+// 현악·관악·목소리·드럼은 그때그때 합성. 곡은 마디 단위로 미리 예약. 리버브는 만든 잔향(IR)으로.
+const BGM = (() => {
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const mtof = m => 440 * 2 ** ((m - 69) / 12);
+  const pn = s => { const m = s.match(/^([A-G])([#b]?)(-?\d)$/); if (!m) throw Error("note " + s); return 12 * (+m[3] + 1) + PC[m[1]] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0); };
+  const parseMel = bars => bars.map(b => b.trim().split(/\s+/).map(tok => { const [p, d] = tok.split("."); return { m: p === "r" ? null : pn(p), d: +d }; }));
+  const Q = { "": [0, 4, 7], m: [0, 3, 7], "7": [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], sus4: [0, 5, 7], sus2: [0, 2, 7], dim: [0, 3, 6], "5": [0, 7], add9: [0, 4, 7, 14] };
+  const pcOf = (l, a) => (PC[l] + (a === "#" ? 1 : a === "b" ? -1 : 0) + 12) % 12;
+  function parseChord(s) {
+    const m = s.match(/^([A-G])([#b]?)(maj7|m7|sus4|sus2|dim|add9|m|7|5)?(?:\/([A-G])([#b]?))?$/);
+    if (!m) throw Error("chord " + s);
+    const root = pcOf(m[1], m[2]);
+    return { root, iv: Q[m[3] || ""], bass: m[4] ? pcOf(m[4], m[5]) : root, name: s };
+  }
+  const up = (pc, lo) => lo + (((pc - lo) % 12) + 12) % 12;
+  function voice(ch, lo, prev) {
+    const pcs = [...new Set(ch.iv.map(i => (ch.root + i) % 12))];
+    let best = null, bc = 1e9;
+    for (let base = lo; base < lo + 12; base++) {
+      const v = pcs.map(pc => up(pc, base)).sort((a, b) => a - b);
+      const c = prev ? v.reduce((s, x, i) => s + Math.abs(x - (prev[i] ?? prev[prev.length - 1])), 0) + Math.max(0, v[0] - lo - 7) * 2 : v[0] - lo;
+      if (c < bc) { bc = c; best = v; }
+    }
+    return best;
+  }
+  const sel = (v, sec) => v && typeof v === "object" && !Array.isArray(v) ? (sec in v ? v[sec] : v._) : v;
+
+  // ── 소리 회로 ──
+  let AC = null, comp, master, revIn, noiseBuf, bus = null, chans = {}, cur = null, timer = 0, onNote = null, vol = 0.8;
+  const BUF = new Map();
+  function makeIR(sec) {
+    const sr = AC.sampleRate, len = Math.floor(sec * sr), b = AC.createBuffer(2, len, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c); let lp = 0;
+      for (let i = 0; i < len; i++) { const t = i / len; lp += (Math.random() * 2 - 1 - lp) * (0.55 - 0.45 * t); d[i] = lp * (1 - t) ** 2.4 * Math.min(1, i / (sr * 0.008)); }
+    }
+    return b;
+  }
+  function init(ctx, dest) {
+    AC = ctx;
+    comp = AC.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 3; comp.attack.value = 0.006; comp.release.value = 0.25; comp.knee.value = 8;
+    master = AC.createGain(); master.gain.value = vol;
+    comp.connect(master).connect(dest || AC.destination);
+    const rev = AC.createConvolver(); rev.buffer = makeIR(2.6); revIn = AC.createGain();
+    const rOut = AC.createGain(); rOut.gain.value = 0.8; revIn.connect(rev).connect(rOut).connect(comp);
+    const sr = AC.sampleRate; noiseBuf = AC.createBuffer(1, sr * 2, sr); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  }
+  const distCurve = k => { const n = 2048, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = (1 + k) * x / (1 + k * Math.abs(x)); } return c; };
+  function chan(o) {
+    const inp = AC.createGain(); let node = inp;
+    const add = n => { node.connect(n); node = n; return n; };
+    if (o.dist) {
+      const pre = add(AC.createBiquadFilter()); pre.type = "highpass"; pre.frequency.value = 120;
+      const sh = add(AC.createWaveShaper()); sh.curve = distCurve(o.dist); sh.oversample = "2x";
+      const cab = add(AC.createBiquadFilter()); cab.type = "lowpass"; cab.frequency.value = o.cab || 3600; cab.Q.value = 0.9;
+      const pk = add(AC.createBiquadFilter()); pk.type = "peaking"; pk.frequency.value = 1600; pk.gain.value = 3; pk.Q.value = 0.8;
+      const lo = add(AC.createBiquadFilter()); lo.type = "highpass"; lo.frequency.value = 80;
+    }
+    if (o.lp) { const f = add(AC.createBiquadFilter()); f.type = "lowpass"; f.frequency.value = o.lp; }
+    if (o.hp) { const f = add(AC.createBiquadFilter()); f.type = "highpass"; f.frequency.value = o.hp; }
+    const out = add(AC.createGain()); out.gain.value = o.vol ?? 0.5;
+    const pan = AC.createStereoPanner(); pan.pan.value = o.pan || 0; out.connect(pan); pan.connect(bus);
+    const s = AC.createGain(); s.gain.value = o.send ?? 0.2; pan.connect(s); s.connect(revIn);
+    if (o.delay) {
+      const d = AC.createDelay(2), fb = AC.createGain(), f = AC.createBiquadFilter(), m = AC.createGain();
+      d.delayTime.value = o.delay; fb.gain.value = o.fb ?? 0.32; f.type = "lowpass"; f.frequency.value = 2800; m.gain.value = o.wet ?? 0.3;
+      out.connect(d); d.connect(f); f.connect(fb); fb.connect(d); f.connect(m); m.connect(pan);
+    }
+    return { inp };
+  }
+
+  // ── 미리 만드는 악기 (현 튕김·피아노) ──
+  const KS = {
+    guitar: { bright: 0.45, t60: 2.6, len: 3, pick: 0.13, amp: 0.55 }, harp: { bright: 0.7, t60: 3.6, len: 4, pick: 0.5, amp: 0.5 },
+    pizz: { bright: 0.35, t60: 0.5, len: 0.9, amp: 0.7 }, ubass: { bright: 0.2, t60: 1.5, len: 2.2, pick: 0.2, amp: 0.9 },
+    fbass: { bright: 0.32, t60: 2.4, len: 2.6, pick: 0.25, amp: 0.85 }, eguitar: { bright: 0.85, t60: 3.4, len: 3.6, pick: 0.1, amp: 0.45 },
+  };
+  function ksBuf(m, o) {
+    const sr = AC.sampleRate, f = mtof(m), D = sr / f + 0.5, N = Math.max(2, Math.floor(D - 0.1)), fr = D - N, C = (1 - fr) / (1 + fr), len = Math.floor(sr * o.len), out = new Float32Array(len), ring = new Float32Array(N);
+    let lp = 0;
+    for (let i = 0; i < N; i++) { lp += (Math.random() * 2 - 1 - lp) * o.bright; ring[i] = lp; }
+    if (o.pick) { const k = Math.max(1, Math.round(N * o.pick)), cp = ring.slice(); for (let i = 0; i < N; i++) ring[i] = cp[i] - cp[(i - k + N) % N]; }
+    let mean = 0; for (const v of ring) mean += v; mean /= N; let pk = 0; for (let i = 0; i < N; i++) { ring[i] -= mean; pk = Math.max(pk, Math.abs(ring[i])); }
+    for (let i = 0; i < N; i++) ring[i] *= o.amp / (pk || 1);
+    const S = 0.001 ** (1 / (f * o.t60));
+    let ax = 0, ay = 0;   // 올패스로 소수점 길이까지 맞춰 음정을 정확히
+    for (let i = 0, idx = 0; i < len; i++) { const a = ring[idx], b = ring[idx + 1 === N ? 0 : idx + 1]; out[i] = a; const v = S * 0.5 * (a + b), y = C * v + ax - C * ay; ax = v; ay = y; ring[idx] = y; idx = idx + 1 === N ? 0 : idx + 1; }
+    const fl = Math.floor(sr * 0.03); for (let i = 0; i < fl; i++) out[len - 1 - i] *= i / fl;
+    return out;
+  }
+  function pianoBuf(m) {
+    const sr = AC.sampleRate, f = mtof(m), len = Math.floor(sr * (m < 60 ? 3.4 : 2.6)), out = new Float32Array(len), Bc = 0.00025;
+    for (const [det, a0] of [[1, 0.6], [1.0011, 0.4]]) for (let n = 1; n <= 14; n++) {
+      const fn = f * n * Math.sqrt(1 + Bc * n * n) * det; if (fn > 9000) break;
+      const a = a0 * n ** -1.45 * (n === 1 ? 1 : Math.max(0.15, 1 - (m - 36) / 70));
+      const tau = Math.max(0.2, 3 - (m - 40) * 0.035) / (1 + 0.5 * (n - 1));
+      const w = 2 * Math.PI * fn / sr, c = Math.cos(w), s = Math.sin(w), dec = Math.exp(-1 / (tau * sr)), fast = Math.exp(-1 / (0.18 * sr));
+      let x = 1, y = 0, e = a * 0.55, e2 = a * 0.45;
+      for (let i = 0; i < len; i++) { out[i] += y * (e + e2); const nx = x * c - y * s; y = x * s + y * c; x = nx; e *= dec; e2 *= fast; if (e < 1e-5 && e2 < 1e-5) break; }
+    }
+    let lp = 0; const hl = Math.floor(sr * 0.012);
+    for (let i = 0; i < hl; i++) { lp += (Math.random() * 2 - 1 - lp) * 0.3; out[i] += lp * 0.1 * (1 - i / hl); }
+    const at = Math.floor(sr * 0.002); for (let i = 0; i < at; i++) out[i] *= i / at;
+    const fl = Math.floor(sr * 0.04); for (let i = 0; i < fl; i++) out[len - 1 - i] *= i / fl;
+    for (let i = 0; i < len; i++) out[i] *= 0.45;
+    return out;
+  }
+  function getBuf(inst, m) {
+    const k = inst + ":" + m; let b = BUF.get(k); if (b) return b;
+    const data = inst === "piano" ? pianoBuf(m) : ksBuf(m, KS[inst]);
+    b = AC.createBuffer(1, data.length, AC.sampleRate); b.copyToChannel(data, 0); BUF.set(k, b); return b;
+  }
+  const isBuf = inst => inst === "piano" || inst in KS;
+  function playBuf(inst, t, m, dur, vel, dest, ring) {
+    const src = AC.createBufferSource(); src.buffer = getBuf(inst, m);
+    const g = AC.createGain(); g.gain.value = vel;
+    const end = t + Math.min(src.buffer.duration, dur + (ring ?? 0.5));
+    g.gain.setValueAtTime(vel, end - 0.12); g.gain.linearRampToValueAtTime(0, end);
+    src.connect(g).connect(dest); src.start(t); src.stop(end + 0.02);
+  }
+
+  // ── 그때그때 합성하는 악기 ──
+  function osc(type, f, t, dest, det = 0) { const o = AC.createOscillator(); if (type instanceof PeriodicWave) o.setPeriodicWave(type); else o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(dest); o.start(t); return o; }
+  function vib(t, oscs, rate, cents, delay) { const l = AC.createOscillator(), g = AC.createGain(); l.frequency.value = rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0, t + delay); g.gain.linearRampToValueAtTime(cents, t + delay + 0.3); l.connect(g); oscs.forEach(o => g.connect(o.detune)); l.start(t); return l; }
+  function envG(t, dur, peak, a, r, dest, sus = 0.85, d = 0.3) {
+    const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setTargetAtTime(peak * sus, t + a, d);
+    g.gain.setTargetAtTime(0, t + Math.max(a, dur), r / 4); g.connect(dest); return g;
+  }
+  let pulseW = null;
+  const pulse = () => pulseW || (pulseW = (() => { const n = 32, re = new Float32Array(n), im = new Float32Array(n); for (let k = 1; k < n; k++) im[k] = 2 / (k * Math.PI) * Math.sin(k * Math.PI * 0.25) * 1; for (let k = 1; k < n; k++) { re[k] = im[k]; im[k] = 0; } return AC.createPeriodicWave(re, im); })());
+  const SYN = {
+    strings(t, m, dur, v, dest, o = {}) {
+      const st = o.stacc, a = st ? 0.012 : o.att ?? 0.16, r = st ? 0.09 : 0.4;
+      const g = envG(t, dur, v * 0.1, a, r, dest, st ? 0.5 : 0.85, st ? 0.08 : 0.3);
+      const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1400 + v * 2000; f.Q.value = 0.4; f.connect(g);
+      const os = (st ? [-7, 7] : [-9, 0, 9]).map(d => osc("sawtooth", mtof(m), t, f, d + (Math.random() - 0.5) * 5));
+      const l = st ? null : vib(t, os, 5.3, 7, 0.25); const e = t + dur + r * 1.6; os.forEach(x => x.stop(e)); l?.stop(e);
+    },
+    fiddle(t, m, dur, v, dest) {
+      const g = envG(t, dur, v * 0.13, 0.05, 0.16, dest, 0.9);
+      const pk = AC.createBiquadFilter(); pk.type = "peaking"; pk.frequency.value = 2600; pk.gain.value = 5; pk.Q.value = 1.2; pk.connect(g);
+      const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 4200; f.connect(pk);
+      const os = [-4, 4].map(d => osc("sawtooth", mtof(m), t, f, d));
+      const l = vib(t, os, 6, 14, 0.12); const e = t + dur + 0.3; os.forEach(x => x.stop(e)); l.stop(e);
+    },
+    flute(t, m, dur, v, dest, o = {}) {
+      const g = envG(t, dur, v * 0.16, 0.045, 0.12, dest, 0.88);
+      const h = AC.createGain(); h.gain.value = o.whistle ? 0.22 : 0.12; h.connect(g);
+      const os = [osc(o.whistle ? "triangle" : "sine", mtof(m), t, g), osc("sine", mtof(m) * 2, t, h)];
+      const n = AC.createBufferSource(); n.buffer = noiseBuf; const bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = mtof(m) * 2; bp.Q.value = 3;
+      const ng = AC.createGain(); ng.gain.setValueAtTime(v * 0.05, t); ng.gain.setTargetAtTime(v * 0.012, t + 0.05, 0.05); ng.gain.setTargetAtTime(0, t + dur, 0.03);
+      n.connect(bp).connect(ng).connect(dest); n.start(t, Math.random()); n.stop(t + dur + 0.3);
+      const l = vib(t, os, 5, o.whistle ? 14 : 10, 0.2); const e = t + dur + 0.3; os.forEach(x => x.stop(e)); l.stop(e);
+    },
+    brass(t, m, dur, v, dest) {
+      const g = envG(t, dur, v * 0.12, 0.04, 0.14, dest, 0.85);
+      const f = AC.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 0.9;
+      f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(900 + 2200 * v, t + 0.07); f.frequency.setTargetAtTime(700 + 1300 * v, t + 0.07, 0.2); f.connect(g);
+      const os = [-5, 5].map(d => osc("sawtooth", mtof(m), t, f, d));
+      const l = vib(t, os, 5, 6, 0.35); const e = t + dur + 0.3; os.forEach(x => x.stop(e)); l.stop(e);
+    },
+    clar(t, m, dur, v, dest) {
+      const g = envG(t, dur, v * 0.1, 0.035, 0.1, dest, 0.9);
+      const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1500; f.Q.value = 1.2; f.connect(g);
+      const os = [osc("square", mtof(m), t, f)]; const l = vib(t, os, 5, 6, 0.3); const e = t + dur + 0.25; os[0].stop(e); l.stop(e);
+    },
+    choir(t, m, dur, v, dest) {
+      const g = envG(t, dur, v * 0.32, 0.35, 0.6, dest, 0.9);
+      const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3000; lp.connect(g);
+      const mix = AC.createGain(); mix.gain.value = 1;
+      for (const [fq, q, gn] of [[730, 6, 1], [1100, 7, 0.7], [2450, 8, 0.25]]) { const b = AC.createBiquadFilter(); b.type = "bandpass"; b.frequency.value = fq; b.Q.value = q; const bg = AC.createGain(); bg.gain.value = gn; mix.connect(b); b.connect(bg).connect(lp); }
+      const os = [-10, 10].map(d => osc("sawtooth", mtof(m), t, mix, d + (Math.random() - 0.5) * 6));
+      const l = vib(t, os, 4.6, 10, 0.2); const e = t + dur + 0.8; os.forEach(x => x.stop(e)); l.stop(e);
+    },
+    pulse(t, m, dur, v, dest) {
+      const g = envG(t, dur, v * 0.07, 0.005, 0.06, dest, 0.8, 0.15);
+      const os = [osc(pulse(), mtof(m), t, g)]; const l = vib(t, os, 5.5, 14, 0.18); const e = t + dur + 0.1; os[0].stop(e); l.stop(e);
+    },
+    accordion(t, m, dur, v, dest) {
+      const g = envG(t, dur, v * 0.05, 0.02, 0.06, dest, 0.9);
+      const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 2400; f.connect(g);
+      const os = [osc("square", mtof(m), t, f, -7), osc("square", mtof(m), t, f, 7), osc("sawtooth", mtof(m) / 2, t, f)]; const e = t + dur + 0.1; os.forEach(x => x.stop(e));
+    },
+    pad(t, m, dur, v, dest) {
+      const g = envG(t, dur, v * 0.05, 0.5, 0.9, dest, 0.9);
+      const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1500; f.connect(g);
+      const os = [-12, 0, 12].map(d => osc("sawtooth", mtof(m), t, f, d)); const e = t + dur + 1; os.forEach(x => x.stop(e));
+    },
+    power(t, m, dur, v, dest, o = {}) {   // 일그러진 기타 (채널에 디스토션)
+      const mute = o.mute, g = envG(t, mute ? 0.05 : dur, v * 0.22, 0.003, mute ? 0.08 : 0.12, dest, mute ? 0.3 : 0.9, mute ? 0.04 : 0.6);
+      const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = mute ? 700 : 4000; f.connect(g);
+      const os = mute ? [osc("sawtooth", mtof(m), t, f, 6)] : [osc("sawtooth", mtof(m), t, f, -8), osc("sawtooth", mtof(m), t, f, 8)]; const e = t + (mute ? 0.2 : dur + 0.2); os.forEach(x => x.stop(e));
+    },
+    lead(t, m, dur, v, dest) {
+      const g = envG(t, dur, v * 0.16, 0.01, 0.15, dest, 0.9);
+      const os = [osc("sawtooth", mtof(m), t, g, -6), osc("square", mtof(m), t, g, 6)];
+      const l = vib(t, os, 5.8, 20, 0.22); const e = t + dur + 0.25; os.forEach(x => x.stop(e)); l.stop(e);
+    },
+  };
+
+  // ── 타악기 ──
+  function nz(t, dest, type, f, q, peak, tau, a = 0) {
+    const s = AC.createBufferSource(); s.buffer = noiseBuf; const b = AC.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q;
+    const g = AC.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a + 0.001); g.gain.setTargetAtTime(0, t + a + 0.001, tau);
+    s.connect(b).connect(g).connect(dest); s.start(t, Math.random() * 1.5); s.stop(t + a + tau * 7 + 0.05);
+  }
+  function tone(t, dest, type, f0, f1, ft, peak, tau) {
+    const o = AC.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + ft);
+    const g = AC.createGain(); g.gain.setValueAtTime(peak, t); g.gain.setTargetAtTime(0, t + 0.005, tau); o.connect(g).connect(dest); o.start(t); o.stop(t + tau * 7 + 0.05);
+  }
+  const DRUM = {
+    k: (t, v, d) => { tone(t, d, "sine", 140, 46, 0.08, v * 1.1, 0.12); nz(t, d, "lowpass", 3500, 0.7, v * 0.25, 0.004); },
+    s: (t, v, d) => { nz(t, d, "bandpass", 1900, 0.6, v * 0.55, 0.055); nz(t, d, "highpass", 6000, 0.7, v * 0.25, 0.04); tone(t, d, "triangle", 210, 170, 0.05, v * 0.35, 0.04); },
+    h: (t, v, d) => nz(t, d, "highpass", 8500, 0.7, v * 0.2, 0.014),
+    o: (t, v, d) => nz(t, d, "highpass", 8000, 0.7, v * 0.18, 0.09),
+    r: (t, v, d) => { nz(t, d, "bandpass", 7500, 1.5, v * 0.12, 0.22); tone(t, d, "square", 3100, 3050, 0.2, v * 0.012, 0.25); },
+    c: (t, v, d) => nz(t, d, "highpass", 3800, 0.6, v * 0.32, 0.55),
+    t: (t, v, d) => tone(t, d, "sine", 120, 80, 0.25, v * 0.7, 0.14),
+    u: (t, v, d) => tone(t, d, "sine", 190, 130, 0.2, v * 0.6, 0.11),
+    T: (t, v, d, m) => { tone(t, d, "sine", mtof(m), mtof(m) * 0.98, 0.4, v * 0.8, 0.38); tone(t, d, "sine", mtof(m) * 1.5, mtof(m) * 1.48, 0.3, v * 0.2, 0.2); nz(t, d, "lowpass", 300, 0.7, v * 0.35, 0.03); },
+    b: (t, v, d) => { tone(t, d, "sine", 95, 62, 0.14, v * 0.95, 0.12); nz(t, d, "lowpass", 800, 0.8, v * 0.25, 0.02); },
+    B: (t, v, d) => { tone(t, d, "sine", 170, 140, 0.06, v * 0.45, 0.05); nz(t, d, "bandpass", 1200, 1, v * 0.2, 0.015); },
+    x: (t, v, d) => nz(t, d, "bandpass", 7000, 1.2, v * 0.13, 0.025, 0.012),
+    j: (t, v, d) => { nz(t, d, "highpass", 7000, 0.7, v * 0.15, 0.06); nz(t, d, "bandpass", 4500, 8, v * 0.25, 0.09); },
+  };
+
+  // ── 곡 준비 ──
+  function prep(song) {
+    const secs = {};
+    for (const [k, s] of Object.entries(song.sections)) {
+      const L = song.L, ch = s.ch.map(b => { const segs = b.trim().split(/\s+/).map(parseChord), n = segs.length; return segs.map((c, i) => ({ c, at: (L / n) * i, len: L / n })); });
+      const mel = s.mel ? parseMel(s.mel) : null, mel2 = s.mel2 ? parseMel(s.mel2) : null;
+      for (const M of [mel, mel2]) if (M) M.forEach((bar, i) => { const sum = bar.reduce((a, x) => a + x.d, 0); if (sum !== L) throw Error(`${song.name} ${k} 마디 ${i + 1}: ${sum}/${L}`); });
+      if (mel && mel.length !== ch.length) throw Error(`${song.name} ${k} 마디 수`);
+      secs[k] = { bars: ch.length, ch, mel, mel2 };
+    }
+    return { ...song, secs, prev: {} };
+  }
+  const chordAt = (bar, pos) => { let r = bar[0]; for (const s of bar) if (pos >= s.at) r = s; return r; };
+
+  function play(part, inst, t, m, dur, v, dest, opt) {
+    if (onNote) onNote(t, m, dur, part.color);
+    if (isBuf(inst)) return playBuf(inst, t, m, dur, v, dest, part.ring);
+    SYN[inst](t, m, dur, v, dest, opt);
+  }
+  const hum = () => (Math.random() - 0.5) * 0.008;
+  const vh = v => v * (0.88 + Math.random() * 0.2);
+
+  function scheduleBar(S, secName, b, t0, last) {
+    const sec = S.secs[secName], sp = 60 / S.bpm / 4, L = S.L, bar = sec.ch[b];
+    for (const part of S.parts) {
+      if (part.in && !part.in.includes(secName)) continue;
+      const ch = chans[part.id], dest = ch.inp, inst = sel(part.inst, secName), v0 = part.v ?? 0.8;
+      const pat = sel(part.pat, secName);
+      if (part.role === "mel" || part.role === "mel2") {
+        const M = part.role === "mel" ? sec.mel : sec.mel2; if (!M) continue;
+        let pos = 0;
+        for (const n of M[b]) { if (n.m != null) play(part, inst, t0 + pos * sp + hum(), n.m + (part.oct || 0) * 12, n.d * sp * (part.leg ?? 0.92), vh(v0), dest, part.opt); pos += n.d; }
+      } else if (part.role === "pad") {
+        for (const seg of bar) { const v = voice(seg.c, part.lo ?? 55, S.prev[part.id]); S.prev[part.id] = v; v.forEach(m => play(part, inst, t0 + seg.at * sp, m, seg.len * sp * 1.02, v0, dest, part.opt)); }
+      } else if (part.role === "arp") {
+        const step = part.step || 2;
+        for (let i = 0, pos = 0; pos < L; i++, pos += step) {
+          const seg = chordAt(bar, pos), v = voice(seg.c, part.lo ?? 55, S.prev[part.id]); S.prev[part.id] = v;
+          const ext = [...v, ...v.map(x => x + 12), ...v.map(x => x + 24)], idx = pat[i % pat.length]; if (idx == null || idx < 0) continue;
+          play(part, inst, t0 + pos * sp + hum(), ext[idx], step * sp * (part.hold ?? 1.6), vh(v0) * (pos % 4 === 0 ? 1 : 0.85), dest, part.opt);
+        }
+      } else if (part.role === "strum" || part.role === "block") {
+        const hits = [...pat].map((c, i) => [c, i]).filter(([c]) => c !== "." && c !== "-");
+        hits.forEach(([c, pos], k) => {
+          const seg = chordAt(bar, pos), v = voice(seg.c, part.lo ?? 52, S.prev[part.id]); S.prev[part.id] = v;
+          const nxt = (hits[k + 1]?.[1] ?? L) - pos, notes = part.role === "strum" ? [up(seg.c.bass, (part.lo ?? 52) - 12), ...v] : v;
+          const upS = c === "U", acc = c === "X" || c === "D" ? 1 : c === "U" ? 0.7 : 0.85, order = upS ? [...notes].reverse() : notes;
+          order.forEach((m, j) => play(part, inst, t0 + pos * sp + j * (part.role === "strum" ? 0.012 : 0) + hum(), m, nxt * sp * 0.95, vh(v0) * acc, dest, part.opt));
+        });
+      } else if (part.role === "line" || part.role === "power") {
+        const lo = part.lo ?? 36;
+        for (let pos = 0; pos < L; pos++) {
+          const c = pat[pos]; if (c === "." || c === "-") continue;
+          let len = 1; while (pos + len < L && pat[pos + len] === "-") len++;
+          const seg = chordAt(bar, pos), R = up(seg.c.bass, lo), f5 = up((seg.c.root + 7) % 12, R), th = up((seg.c.root + seg.c.iv[1]) % 12, R);
+          if (part.role === "power") {
+            const mute = c === "m", root = up(seg.c.root, lo);
+            [root, root + 7, ...(mute ? [] : [root + 12])].forEach(m => play(part, inst, t0 + pos * sp, m, len * sp, vh(v0), dest, { mute }));
+          } else {
+            const m = c === "5" ? f5 : c === "O" ? R + 12 : c === "3" ? th : R;
+            play(part, inst, t0 + pos * sp + hum(), m, len * sp * 0.95, vh(v0) * (c === "R" && pos % 4 === 0 ? 1 : 0.85), dest, part.opt);
+          }
+        }
+      } else if (part.role === "drums") {
+        const kit = last && part.fill ? { ...pat, ...part.fill } : pat;
+        if (b === 0 && part.crash && sel(part.crash, secName)) DRUM.c(t0, 0.9, dest);
+        for (const [k, p] of Object.entries(kit)) for (let pos = 0; pos < L; pos++) {
+          const c = p[pos]; if (!c || c === ".") continue;
+          const v = c === "X" ? 1 : c === "g" ? 0.32 : 0.75, t = t0 + pos * sp + (k === "k" ? 0 : hum() * 0.5);
+          if (onNote) onNote(t, k === "k" ? 26 : k === "s" ? 30 : 34, sp, part.color);
+          DRUM[k](t, vh(v) * v0, dest, k === "T" ? up(bar[0].c.root, part.tlo ?? 38) : 0);
+        }
+      }
+    }
+  }
+
+  // 곡 위치 → 다음 마디 예약
+  function* bars(S) {
+    let i = 0;
+    for (;;) {
+      const name = S.form[i], sec = S.secs[name];
+      for (let b = 0; b < sec.bars; b++) yield [name, b, b === sec.bars - 1];
+      i++; if (i >= S.form.length) i = S.loopTo ?? 0;
+    }
+  }
+  function stop(fade = 0.4) {
+    clearInterval(timer); timer = 0;
+    if (bus) { const b = bus; b.gain.setTargetAtTime(0, AC.currentTime, fade / 4); setTimeout(() => b.disconnect(), fade * 1000 + 200); bus = null; }
+    cur = null;
+  }
+  async function start(song, cb) {
+    stop();
+    const S = prep(song);
+    const token = {}; cur = token;
+    // 준비: 현 튕김·피아노 음을 미리 만들어 둠 (처음 칠 때 끊기지 않게)
+    const need = new Set();
+    for (const k of Object.keys(S.secs)) for (let b = 0; b < S.secs[k].bars; b++) collect(S, k, b, need);
+    let c = 0;
+    for (const key of need) { const [inst, m] = key.split(":"); getBuf(inst, +m); if (++c % 6 === 0) await new Promise(r => setTimeout(r)); if (cur !== token) return; }
+    S.prev = {};
+    bus = AC.createGain(); bus.gain.value = song.gain ?? 1; bus.connect(comp);
+    chans = {}; for (const p of S.parts) chans[p.id] = chan(p);
+    const it = bars(S); let t = AC.currentTime + 0.12;
+    const tick = () => {
+      while (t < AC.currentTime + 0.45) {
+        const [name, b, last] = it.next().value; scheduleBar(S, name, b, t, last);
+        const tt = t; setTimeout(() => cb && cur === token && cb({ sec: name, bar: b + 1, bars: S.secs[name].bars }), Math.max(0, (tt - AC.currentTime) * 1000));
+        t += S.L * 60 / S.bpm / 4;
+      }
+    };
+    tick(); timer = setInterval(tick, 50);
+  }
+  // 미리 만들 음 모으기: 실제 예약 없이 악보만 훑음
+  function collect(S, secName, b, need) {
+    const sec = S.secs[secName], L = S.L, bar = sec.ch[b];
+    for (const part of S.parts) {
+      if (part.in && !part.in.includes(secName)) continue;
+      const inst = sel(part.inst, secName); if (!isBuf(inst)) continue;
+      const pat = sel(part.pat, secName), add = m => need.add(inst + ":" + m);
+      if (part.role === "mel" || part.role === "mel2") { const M = part.role === "mel" ? sec.mel : sec.mel2; M?.[b].forEach(n => n.m != null && add(n.m + (part.oct || 0) * 12)); }
+      else if (part.role === "pad") for (const seg of bar) { const v = voice(seg.c, part.lo ?? 55, S.prev[part.id]); S.prev[part.id] = v; v.forEach(add); }
+      else if (part.role === "arp") { const step = part.step || 2; for (let pos = 0; pos < L; pos += step) { const v = voice(chordAt(bar, pos).c, part.lo ?? 55, S.prev[part.id]); S.prev[part.id] = v; [...v, ...v.map(x => x + 12), ...v.map(x => x + 24)].forEach(add); } }
+      else if (part.role === "strum" || part.role === "block") { for (let pos = 0; pos < L; pos++) if (pat[pos] && pat[pos] !== "." && pat[pos] !== "-") { const seg = chordAt(bar, pos), v = voice(seg.c, part.lo ?? 52, S.prev[part.id]); S.prev[part.id] = v; v.forEach(add); add(up(seg.c.bass, (part.lo ?? 52) - 12)); } }
+      else if (part.role === "line") { const lo = part.lo ?? 36; for (let pos = 0; pos < L; pos++) { const c = pat[pos]; if (c === "." || c === "-") continue; const seg = chordAt(bar, pos), R = up(seg.c.bass, lo); add(c === "5" ? up((seg.c.root + 7) % 12, R) : c === "O" ? R + 12 : c === "3" ? up((seg.c.root + seg.c.iv[1]) % 12, R) : R); } }
+    }
+  }
+  return {
+    init, start, stop, prep,
+    get ctx() { return AC; },
+    get playing() { return !!cur; },
+    setVol(v) { vol = v; if (master) master.gain.setTargetAtTime(v, AC.currentTime, 0.05); },
+    set onNote(f) { onNote = f; },
+  };
+})();
+// 후보 곡: 마디 악보는 "음이름옥타브.길이(16분음표)" — 6/8 곡은 한 마디 12, 4/4 곡은 16
+const BGM_DR = {
+  rock: { k: "x.....x.x.......", s: "....x.......x...", h: "x.x.x.x.x.x.x.x." },
+  pop: { k: "x.....x...x.....", s: "....x.......x...", h: "x.x.x.x.x.x.x.x." },
+  ballad: { k: "x.........x.....", s: "........x.......", h: "x.x.x.x.x.x.x.x." },
+  fill: { s: "........x.xgxxxx", u: "........x..x....", t: "............x.x." },
 };
-const midi = n => 440 * Math.pow(2, (n - 69) / 12);
-let song = null, songName = null, step = 0, nextT = 0, mg = null;
-
-// 음악 전용 회로: 악기 → 사이드체인(duck) → 필터 → 압축기 → musicBus. 킥은 필터·덕을 거치지 않음
-function musicGraph() {
-  if (mg) return mg;
-  const comp = actx.createDynamicsCompressor();
-  comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
-  const filt = actx.createBiquadFilter(); filt.type = "lowpass"; filt.frequency.value = 18000; filt.Q.value = 0.9;
-  const duck = actx.createGain(), out = actx.createGain(); out.gain.value = 0.8;
-  duck.connect(filt).connect(comp).connect(out).connect(musicBus);
-  const dry = actx.createGain(); dry.connect(comp);
-  mg = { comp, filt, duck, dry };
-  return mg;
-}
-function mOsc(type, f, t, dur, vol, dest, { detune = 0, attack = 0.005, release = null, cutoff = 0, cutTo = 0 } = {}) {
-  const o = actx.createOscillator(), g = actx.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack);
-  g.gain.setValueAtTime(vol, t + Math.max(attack, dur - (release ?? dur * 0.3)));
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  if (cutoff) {
-    const f2 = actx.createBiquadFilter(); f2.type = "lowpass"; f2.frequency.setValueAtTime(cutoff, t);
-    if (cutTo) f2.frequency.exponentialRampToValueAtTime(cutTo, t + dur);
-    o.connect(f2).connect(g);
-  } else o.connect(g);
-  g.connect(dest); o.start(t); o.stop(t + dur + 0.03);
-}
-function mNoise(t, dur, vol, dest, { type = "highpass", f = 8000, to = 0, q = 0.7 } = {}) {
-  const src = actx.createBufferSource(), fl = actx.createBiquadFilter(), g = actx.createGain();
-  src.buffer = noiseBuf; fl.type = type; fl.frequency.setValueAtTime(f, t); if (to) fl.frequency.exponentialRampToValueAtTime(to, t + dur); fl.Q.value = q;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(fl).connect(g).connect(dest); src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.03);
-}
-const INST = {
-  kick(t, G, hard) {
-    const o = actx.createOscillator(), g = actx.createGain();
-    o.type = "sine"; o.frequency.setValueAtTime(hard ? 170 : 150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
-    g.gain.setValueAtTime(1.0, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
-    o.connect(g).connect(G.dry); o.start(t); o.stop(t + 0.35);
-    mNoise(t, 0.012, 0.25, G.dry, { f: 3000 });   // 딸깍(어택)
-    G.duck.gain.setValueAtTime(0.25, t); G.duck.gain.linearRampToValueAtTime(1, t + 0.2);   // 사이드체인 펌핑
+const BGM_CANDS = [
+  {
+    id: "orch", name: "오케스트라", tag: "판타지 RPG 사운드트랙",
+    desc: "플루트·하프·현악·호른·팀파니. 잔잔한 마을 테마가 사냥터에서는 행진곡, 보스전에서는 합창이 붙은 단조로 바뀜.",
+    insts: ["플루트", "클라리넷", "하프", "현악", "호른", "합창", "팀파니"],
+    songs: {
+      forge: {
+        gain: 2.04,
+        name: "대장간 마을", bpm: 92, L: 16, loopTo: 1, form: ["I", "A", "B", "A"],
+        sections: {
+          I: { ch: ["D", "G", "D", "A"] },
+          A: { ch: ["D", "A/C#", "Bm", "G", "D/F#", "Bm", "Em7 A", "D"],
+               mel: ["F#5.4 A5.4 D6.6 C#6.2", "B5.4 A5.4 E5.8", "F#5.4 B5.4 A5.6 F#5.2", "G5.6 F#5.2 D5.8",
+                     "F#5.4 A5.4 D6.4 E6.4", "F#6.6 E6.2 D6.4 B5.4", "G5.4 B5.4 A5.4 C#6.4", "D6.12 r.4"] },
+          B: { ch: ["Bm", "F#m", "G", "D", "Em", "Bm", "G", "Asus4 A"],
+               mel: ["D5.4 F#5.4 B5.8", "A5.4 C#6.4 A5.8", "B5.6 A5.2 G5.4 B5.4", "A5.12 r.4",
+                     "G5.4 B5.4 E6.6 D6.2", "D6.4 C#6.4 B5.8", "B5.4 C#6.4 D6.4 E6.4", "E6.8 C#6.8"] },
+        },
+        parts: [
+          { id: "fl", role: "mel", inst: "flute", in: ["A"], v: 0.8, vol: 0.55, pan: 0.1, send: 0.35, color: "#9fe0ff" },
+          { id: "cl", role: "mel", inst: "clar", in: ["B"], oct: -1, v: 0.85, vol: 0.55, pan: 0.15, send: 0.35, color: "#c6a7ff" },
+          { id: "hp", role: "arp", inst: "harp", pat: [0, 1, 2, 3, 4, 3, 2, 1], step: 2, lo: 50, v: 0.55, vol: 0.5, pan: -0.35, send: 0.4, ring: 1.5, color: "#ffd24a" },
+          { id: "st", role: "pad", inst: "strings", lo: 55, v: 0.6, vol: 0.45, pan: 0.2, send: 0.45, color: "#ff9a6b" },
+          { id: "hn", role: "pad", inst: "brass", in: ["B"], lo: 50, v: 0.35, vol: 0.3, pan: -0.2, send: 0.5, color: "#e0b070" },
+          { id: "pz", role: "line", inst: "pizz", pat: "R.......5.......", lo: 38, v: 0.9, vol: 0.7, send: 0.25, color: "#ff6a3d" },
+        ],
+      },
+      hunt: {
+        gain: 1.12,
+        name: "모험의 길", bpm: 128, L: 16, loopTo: 1, form: ["I", "A", "A", "B", "A"],
+        sections: {
+          I: { ch: ["D", "D", "G", "A"] },
+          A: { ch: ["D", "D A/C#", "G", "A", "Bm", "G", "F#m A", "D"],
+               mel: ["A4.2 D5.2 F#5.2 A5.6 F#5.2 A5.2", "D6.8 C#6.4 B5.2 A5.2", "B5.6 G5.2 D6.6 B5.2", "A5.12 r.2 A4.2",
+                     "B4.2 D5.2 F#5.2 B5.6 A5.2 F#5.2", "G5.4 B5.4 D6.4 G6.4", "F#6.4 E6.4 C#6.4 E6.4", "D6.12 r.4"] },
+          B: { ch: ["G", "A", "F#m", "Bm", "G", "A", "Bm A/C#", "D"],
+               mel: ["D6.6 B5.2 G5.8", "E6.6 C#6.2 A5.8", "F#6.4 E6.4 C#6.4 A5.4", "B5.12 r.4",
+                     "G5.4 A5.4 B5.4 D6.4", "C#6.4 D6.4 E6.8", "F#6.6 E6.2 E6.4 D6.2 C#6.2", "D6.16"] },
+        },
+        parts: [
+          { id: "tp", role: "mel", inst: "brass", in: ["A"], v: 0.9, vol: 0.6, pan: 0.1, send: 0.3, color: "#ffcf4a" },
+          { id: "sl", role: "mel", inst: "strings", in: ["B"], v: 0.9, vol: 0.6, pan: 0.15, send: 0.35, opt: { att: 0.06 }, color: "#ff9a6b" },
+          { id: "fl", role: "mel", inst: "flute", in: ["B"], v: 0.6, vol: 0.35, pan: -0.2, send: 0.35, color: "#9fe0ff" },
+          { id: "os", role: "line", inst: "strings", pat: "R.R.5.R.O.R.5.R.", lo: 50, v: 0.7, vol: 0.4, pan: -0.25, send: 0.25, opt: { stacc: true }, color: "#ff7a4a" },
+          { id: "hn", role: "pad", inst: "brass", in: ["A"], lo: 50, v: 0.4, vol: 0.3, pan: -0.15, send: 0.45, color: "#e0b070" },
+          { id: "sp", role: "pad", inst: "strings", in: ["B"], lo: 55, v: 0.5, vol: 0.35, send: 0.45, color: "#ffb08a" },
+          { id: "bs", role: "line", inst: "ubass", pat: "R...R...R...R...", lo: 38, v: 0.9, vol: 0.75, send: 0.15, color: "#ff6a3d" },
+          { id: "dr", role: "drums", pat: { I: { s: "x.x.x.x.x.x.x.x.", T: "x...x...x...x..." }, _: { k: "x.......x.......", s: "x..gx.g.x..gx.gg", T: "x.......x......." } },
+            fill: { s: "........xgxgxxxx" }, crash: { I: false, _: true }, tlo: 38, v: 0.75, vol: 0.6, send: 0.25, color: "#c9b8a8" },
+        ],
+      },
+      boss: {
+        gain: 0.83,
+        name: "흑룡의 포효", bpm: 150, L: 16, loopTo: 1, form: ["I", "A", "B", "A"],
+        sections: {
+          I: { ch: ["Dm", "Dm", "Bb", "A"] },
+          A: { ch: ["Dm", "C", "Bb", "C", "Dm", "Gm", "Bb A", "Dm"],
+               mel: ["D5.6 A4.2 D5.4 F5.4", "E5.4 F5.4 G5.4 A5.4", "Bb5.6 A5.2 F5.8", "G5.6 E5.2 C5.8",
+                     "D6.6 C6.2 A5.4 F5.4", "G5.4 F5.4 D5.8", "Bb5.4 A5.4 C#6.4 E6.4", "D6.12 r.4"] },
+          B: { ch: ["Bb", "C", "Am", "Dm", "Bb", "C", "A", "A"],
+               mel: ["F6.2 F6.2 D6.4 Bb5.8", "G6.2 G6.2 E6.4 C6.8", "A6.4 G6.4 E6.4 C6.4", "D6.12 r.4",
+                     "D6.4 F6.4 Bb6.8", "C7.4 Bb6.4 G6.8", "A6.4 G6.4 F6.4 E6.4", "C#6.8 E6.8"] },
+        },
+        parts: [
+          { id: "bl", role: "mel", inst: "brass", in: ["A"], oct: -1, v: 1, vol: 0.7, pan: 0.05, send: 0.3, color: "#ffcf4a" },
+          { id: "sl", role: "mel", inst: "strings", in: ["B"], oct: -1, v: 1, vol: 0.65, pan: 0.15, send: 0.3, opt: { att: 0.04 }, color: "#ff9a6b" },
+          { id: "os", role: "line", inst: "strings", pat: "RRORRORRRRORRORR", lo: 50, v: 0.6, vol: 0.38, pan: -0.3, send: 0.2, opt: { stacc: true }, color: "#ff7a4a" },
+          { id: "ch", role: "pad", inst: "choir", in: ["A", "B"], lo: 55, v: 0.6, vol: 0.4, send: 0.55, color: "#e8d6ff" },
+          { id: "hs", role: "block", inst: "brass", in: ["B"], pat: "x..x..x...x..x..", lo: 55, v: 0.6, vol: 0.35, pan: -0.15, send: 0.3, color: "#e0b070" },
+          { id: "bs", role: "line", inst: "ubass", pat: "R.R.R.R.R.R.R.R.", lo: 33, v: 0.9, vol: 0.75, send: 0.1, color: "#ff6a3d" },
+          { id: "dr", role: "drums", pat: { I: { T: "x..x..x.x..x..x." }, _: { k: "x.......x.......", s: "....x.......x...", T: "x..x..x.x..x..x." } },
+            fill: { s: "........xxxxxxxx", T: "x..x..x.x.x.xxxx" }, crash: { I: false, _: true }, tlo: 38, v: 0.8, vol: 0.62, send: 0.25, color: "#c9b8a8" },
+        ],
+      },
+    },
   },
-  clap(t, G) { for (let k = 0; k < 3; k++) mNoise(t + k * 0.011, 0.03, 0.35, G.duck, { type: "bandpass", f: 1400, q: 1.2 }); mNoise(t + 0.03, 0.18, 0.28, G.duck, { type: "bandpass", f: 1200, q: 0.9 }); },
-  hat(t, G, open) { mNoise(t, open ? 0.14 : 0.035, open ? 0.12 : 0.08, G.duck, { f: open ? 7000 : 9000 }); },
-  bass(t, n, dur, G, hard) {
-    mOsc("sawtooth", midi(n), t, dur, hard ? 0.22 : 0.18, G.duck, { cutoff: hard ? 900 : 600, cutTo: 200, attack: 0.004 });
-    mOsc("sine", midi(n - 12), t, dur, 0.32, G.duck, { attack: 0.004 });
+  {
+    id: "rock", name: "록 밴드", tag: "일렉 기타 · 파워 발라드에서 메탈까지",
+    desc: "일렉 기타 솔로·파워 코드·베이스·드럼. 대장간은 클린 기타 발라드, 사냥터는 록, 보스전은 갤럽 리듬 메탈.",
+    insts: ["리드 기타", "리듬 기타", "클린 기타", "베이스", "드럼 세트", "피아노", "합창"],
+    songs: {
+      forge: {
+        gain: 0.67,
+        name: "망치 소리 사이로", bpm: 76, L: 16, loopTo: 1, form: ["I", "A", "B", "A"],
+        sections: {
+          I: { ch: ["A", "E/G#"] },
+          A: { ch: ["A", "E/G#", "F#m", "D", "A/C#", "D", "Bm E", "A"],
+               mel: ["E5.4 A5.4 C#6.6 B5.2", "B5.12 G#5.4", "A5.4 C#6.4 F#6.6 E6.2", "E6.4 D6.4 A5.8",
+                     "C#6.4 E6.4 A6.6 G#6.2", "F#6.6 E6.2 D6.8", "D6.4 C#6.4 B5.4 G#5.4", "A5.16"] },
+          B: { ch: ["D", "E", "C#m", "F#m", "D", "E", "Bm", "E"],
+               mel: ["F#5.4 A5.4 D6.8", "G#5.4 B5.4 E6.8", "E6.4 G#6.4 C#6.8", "F#6.12 r.4",
+                     "A6.6 F#6.2 D6.8", "B6.6 G#6.2 E6.8", "D6.4 C#6.4 B5.4 A5.4", "B5.16"] },
+        },
+        parts: [
+          { id: "ld", role: "mel", inst: "lead", in: ["A", "B"], oct: -1, v: 0.75, vol: 0.32, pan: 0.05, send: 0.35, dist: 6, cab: 3000, delay: 0.39, fb: 0.3, wet: 0.3, color: "#ff9a6b" },
+          { id: "eg", role: "arp", inst: "eguitar", pat: [0, 1, 2, 3, 2, 1, 2, 1], step: 2, lo: 52, v: 0.5, vol: 0.45, pan: -0.35, send: 0.35, ring: 1, delay: 0.2, fb: 0.2, wet: 0.2, color: "#ffd24a" },
+          { id: "pn", role: "block", inst: "piano", pat: "x.......x.......", lo: 48, v: 0.5, vol: 0.4, pan: 0.25, send: 0.35, ring: 0.6, color: "#fff1c4" },
+          { id: "pd", role: "pad", inst: "pad", in: ["B"], lo: 55, v: 0.7, vol: 0.4, pan: 0, send: 0.4, color: "#c6a7ff" },
+          { id: "bs", role: "line", inst: "fbass", pat: "R.......R...5...", lo: 33, v: 0.85, vol: 0.7, send: 0.1, color: "#ff6a3d" },
+          { id: "dr", role: "drums", in: ["A", "B"], pat: { _: BGM_DR.ballad }, fill: { t: "............x.x.", s: "........x...x.xx" }, crash: true, v: 0.55, vol: 0.5, send: 0.2, color: "#c9b8a8" },
+        ],
+      },
+      hunt: {
+        gain: 0.62,
+        name: "검을 들어라", bpm: 144, L: 16, loopTo: 1, form: ["I", "A", "A", "B", "A"],
+        sections: {
+          I: { ch: ["Em", "C", "G", "D"] },
+          A: { ch: ["Em", "C", "G", "D", "Em", "C", "Am B", "Em"],
+               mel: ["E5.2 G5.2 B5.4 A5.2 G5.2 E5.4", "G5.2 C6.2 E6.4 D6.2 C6.2 G5.4", "D6.4 B5.2 G5.2 D6.4 G6.4", "F#6.12 r.4",
+                     "E6.2 F#6.2 G6.4 B6.4 G6.4", "E6.6 D6.2 C6.4 E6.4", "A6.4 C7.4 B6.4 D#6.4", "E6.12 r.4"] },
+          B: { ch: ["C", "D", "Bm", "Em", "C", "D", "B", "B"],
+               mel: ["E6.4 G6.4 C7.8", "F#6.4 A6.4 D7.8", "B6.4 A6.4 F#6.4 D6.4", "E6.12 r.4",
+                     "C7.2 B6.2 A6.2 G6.2 E6.4 G6.4", "D7.2 C7.2 B6.2 A6.2 F#6.4 A6.4", "B6.4 A6.4 F#6.4 D#6.4", "B5.8 r.8"] },
+        },
+        parts: [
+          { id: "ld", role: "mel", inst: "lead", in: ["A", "B"], oct: -1, v: 0.9, vol: 0.3, pan: 0.05, send: 0.22, dist: 12, cab: 3400, delay: 0.21, fb: 0.2, wet: 0.18, color: "#ff9a6b" },
+          { id: "rg", role: "power", inst: "power", pat: { I: "x-------x-------", _: "x-m.m.m.x-m.m.m." }, lo: 40, v: 0.85, vol: 0.3, pan: -0.4, send: 0.08, dist: 18, cab: 3200, color: "#ffd24a" },
+          { id: "pd", role: "pad", inst: "pad", in: ["B"], lo: 55, v: 0.7, vol: 0.35, pan: 0.3, send: 0.35, color: "#c6a7ff" },
+          { id: "bs", role: "line", inst: "fbass", pat: "R.R.R.R.R.R.R.R.", lo: 28, v: 0.9, vol: 0.72, send: 0.05, color: "#ff6a3d" },
+          { id: "dr", role: "drums", pat: { I: { k: "x.......x.......", c: "x...............", h: "x.x.x.x.x.x.x.x." }, _: BGM_DR.rock }, fill: BGM_DR.fill, crash: { I: false, _: true }, v: 0.8, vol: 0.6, send: 0.15, color: "#c9b8a8" },
+        ],
+      },
+      boss: {
+        gain: 0.62,
+        name: "용의 둥지", bpm: 172, L: 16, loopTo: 1, form: ["I", "A", "B", "A"],
+        sections: {
+          I: { ch: ["Em", "F", "Em", "D"] },
+          A: { ch: ["Em", "F", "Em", "D", "C", "D", "Em F", "Em"],
+               mel: ["E6.2 F6.2 G6.2 B6.6 A6.2 G6.2", "A6.6 G6.2 F6.4 C6.4", "E6.2 G6.2 B6.2 E7.6 D7.2 B6.2", "A6.8 F#6.4 D6.4",
+                     "G6.2 E6.2 C6.2 E6.2 G6.4 C7.4", "A6.2 F#6.2 D6.2 F#6.2 A6.4 D7.4", "B6.4 G6.4 A6.4 F6.4", "E6.12 r.4"] },
+          B: { ch: ["Am", "G", "Am", "B", "C", "D", "B", "B"],
+               mel: ["A6.4 C7.4 E7.8", "D7.4 B6.4 G6.8", "A6.2 B6.2 C7.2 D7.2 E7.4 C7.4", "B6.8 D#7.8",
+                     "E7.4 D7.4 C7.4 G6.4", "F#7.4 E7.4 D7.4 A6.4", "B6.4 A6.4 G6.4 F#6.4", "D#6.8 F#6.8"] },
+        },
+        parts: [
+          { id: "ld", role: "mel", inst: "lead", in: ["A", "B"], oct: -1, v: 0.95, vol: 0.3, pan: 0.05, send: 0.2, dist: 14, cab: 3400, delay: 0.26, fb: 0.18, wet: 0.15, color: "#ff9a6b" },
+          { id: "rg", role: "power", inst: "power", pat: { I: "x-------x-------", _: "x.mmx.mmx.mmx.mm" }, lo: 40, v: 0.85, vol: 0.3, pan: -0.4, send: 0.06, dist: 20, cab: 3000, color: "#ffd24a" },
+          { id: "ch", role: "pad", inst: "choir", in: ["B"], lo: 55, v: 0.6, vol: 0.4, pan: 0.2, send: 0.5, color: "#e8d6ff" },
+          { id: "bs", role: "line", inst: "fbass", pat: { I: "R-------R-------", _: "R.RRR.RRR.RRR.RR" }, lo: 28, v: 0.9, vol: 0.7, send: 0.05, color: "#ff6a3d" },
+          { id: "dr", role: "drums", pat: { I: { k: "x.......x.......", T: "x.......x......." }, _: { k: "x.xxx.xxx.xxx.xx", s: "....x.......x...", r: "x.x.x.x.x.x.x.x." } }, fill: BGM_DR.fill, crash: { I: false, _: true }, tlo: 36, v: 0.8, vol: 0.6, send: 0.15, color: "#c9b8a8" },
+        ],
+      },
+    },
   },
-  pad(t, notes, dur, G, vol) { for (const n of notes) for (const d of [-14, 0, 14]) mOsc("sawtooth", midi(n), t, dur, vol, G.duck, { detune: d, attack: 0.04, release: 0.25, cutoff: 3200 }); },
-  stab(t, notes, G) { for (const n of notes) for (const d of [-12, 12]) mOsc("sawtooth", midi(n + 12), t, 0.16, 0.045, G.duck, { detune: d, cutoff: 5000, cutTo: 900 }); },
-  pluck(t, n, G, vol = 0.07) { mOsc("square", midi(n), t, 0.16, vol, G.duck, { cutoff: 4200, cutTo: 500, attack: 0.002 }); },
-  lead(t, n, dur, G, wave, vol) { mOsc(wave, midi(n), t, dur, vol, G.duck, { detune: -9, cutoff: 6000, attack: 0.008, release: 0.08 }); mOsc(wave, midi(n), t, dur, vol, G.duck, { detune: 9, cutoff: 6000, attack: 0.008, release: 0.08 }); mOsc("square", midi(n + 12), t, dur, vol * 0.25, G.duck, { cutoff: 4000, attack: 0.008, release: 0.08 }); },
-  riser(t, dur, G) { mNoise(t, dur, 0.09, G.duck, { type: "bandpass", f: 400, to: 9000, q: 1.4 }); mOsc("sawtooth", 110, t, dur, 0.03, G.duck, { attack: dur * 0.9, release: 0.05 }); },
-  crash(t, G) { mNoise(t, 1.4, 0.16, G.duck, { f: 5000 }); },
-  snare(t, G, vol) { mNoise(t, 0.08, vol, G.duck, { type: "bandpass", f: 2000, q: 0.8 }); },
-};
-function songPos(sg, s) {   // 전체 16분음표 위치 → 구간·마디
-  const total = sg.form.reduce((a, [, b]) => a + b, 0) * 16, p = s % total;
-  let acc = 0;
-  for (const [kind, bars] of sg.form) { if (p < acc + bars * 16) { const ins = p - acc; return { kind, bars, bar: Math.floor(ins / 16), st: ins % 16, first: ins === 0 }; } acc += bars * 16; }
-}
-function playStep(sg, s, t) {
-  const G = musicGraph(), sp = 60 / sg.bpm / 4, P = songPos(sg, s), { kind, bar, st } = P;
-  const ci = bar % 4, chord = sg.chords[ci], root = sg.bass[ci], hard = sg.hard;
-  // 구간이 시작될 때 필터 움직임 예약
-  if (P.first) {
-    const f = G.filt.frequency, dur = P.bars * 16 * sp;
-    f.cancelScheduledValues(t); f.setValueAtTime(f.value || 18000, t);
-    if (kind === "intro") { f.setValueAtTime(700, t); f.exponentialRampToValueAtTime(2600, t + dur); }
-    else if (kind === "build") { f.setValueAtTime(900, t); f.exponentialRampToValueAtTime(16000, t + dur); INST.riser(t, dur, G); }
-    else if (kind === "break") { f.setValueAtTime(1800, t); f.exponentialRampToValueAtTime(3500, t + dur); }
-    else { f.setValueAtTime(18000, t); INST.crash(t, G); }
-  }
-  const drop = kind === "drop", groove = kind === "groove";
-  // 드럼
-  if ((drop || groove) && st % 4 === 0) INST.kick(t, G, hard);
-  if (kind === "build") {
-    const left = P.bars - bar;   // 끝으로 갈수록 킥·스네어가 촘촘해짐
-    if (st % (left > 2 ? 4 : 2) === 0) INST.kick(t, G, hard);
-    const every = left > 4 ? 4 : left > 2 ? 2 : 1;
-    if (st % every === 0) INST.snare(t, G, 0.06 + 0.1 * (1 - left / P.bars));
-  }
-  if ((drop || groove) && (st === 4 || st === 12)) INST.clap(t, G);
-  if (drop && hard && st === 14 && bar % 2 === 1) INST.clap(t, G);
-  if (drop || groove) { if (st % 4 === 2) INST.hat(t, G, true); else if (st % 2 === 1 || hard) INST.hat(t, G, false); }
-  if (kind === "intro" && st % 2 === 0) INST.hat(t, G, false);
-  // 베이스: 드롭은 오프비트로 꿀렁이게
-  if (drop && st % 4 !== 0) INST.bass(t, root, sp * (st % 4 === 2 ? 1.6 : 0.9), G, hard);
-  if (groove && (st % 4 === 2 || st === 15)) INST.bass(t, root, sp * 1.8, G, false);
-  // 화음: 인트로·브레이크·빌드는 길게 깔고, 드롭은 짧은 스탭
-  if ((kind === "intro" || kind === "break" || kind === "build") && st === 0) INST.pad(t, chord, sp * 16, G, kind === "break" ? 0.03 : 0.022);
-  if (drop && (st === 0 || st === 3 || st === 6 || st === 10 || st === 13)) INST.stab(t, chord, G);
-  if (groove && st === 0) INST.pad(t, chord, sp * 16, G, 0.018);
-  // 아르페지오 (16분음표로 화음을 오르내림)
-  if (kind !== "build" || bar < P.bars - 2) {
-    const arp = [0, 1, 2, 1, 2, 0, 1, 2][st % 8], n = chord[arp] + sg.arpOct;
-    if (kind !== "drop" || st % 2 === 0) INST.pluck(t, n, G, drop ? 0.04 : 0.06);
-  }
-  // 리드 멜로디: 드롭과 브레이크 (8마디마다 마지막 마디는 맺음꼴)
-  if (drop || kind === "break" || (groove && bar >= 4)) {
-    const phrase = (bar % 8 === 7) ? sg.end : sg.lead[ci];
-    for (const [at, n, len] of phrase) if (at === st) INST.lead(t, kind === "break" ? n - 12 : n, len * sp * 0.95, G, sg.leadWave, drop ? 0.06 : 0.045);
-  }
-}
+];
 
-setInterval(() => {
-  if (!actx || !song || actx.state !== "running") return;
-  while (nextT < actx.currentTime + 0.2) {
-    playStep(song, step, nextT);
-    nextT += 60 / song.bpm / 4;
-    step++;
-  }
-}, 25);
-
-// 지금 장면에 맞는 곡: 대장간·광산·상점은 잔잔하게, 사냥은 경쾌하게, 보스전·던전은 빠르게
+const BGM_THEMES = Object.fromEntries(BGM_CANDS.map(c => [c.id, c.songs]));
+let bgmKey = null, bgmTheme = null, bgmRun = null, bgmScene = null, bgmOn = false;
+const pickTheme = () => { const ks = Object.keys(BGM_THEMES); return ks[Math.floor(Math.random() * ks.length)]; };
+// 지금 장면: 대장간·광산·상점은 forge, 사냥은 hunt, 보스전·던전은 boss
 function musicFor() {
   if (typeof run !== "undefined" && run && !run.over && !$("hunt").hidden)
     return run.dungeon || run.mobs.some(m => m.boss) ? "boss" : "hunt";
   return "forge";
 }
 function updateMusic() {
-  const want = audio.on && audio.music > 0 ? musicFor() : null;
-  if (want === songName) return;
-  songName = want;
-  song = want ? SONGS[want] : null;
-  step = 0;
-  if (actx) nextT = actx.currentTime + 0.1;
+  if (!actx) return;
+  const scene = audio.on && audio.music > 0 ? musicFor() : null;
+  if (scene === "forge" && bgmScene !== "forge") bgmTheme = pickTheme();   // 대장간으로 돌아올 때마다 새로
+  if (scene && scene !== "forge" && (bgmRun !== run || !bgmTheme)) { bgmRun = run; bgmTheme = pickTheme(); }   // 사냥 한 판마다 새로
+  bgmScene = scene;
+  const key = scene ? bgmTheme + ":" + scene : null;
+  if (key === bgmKey) return;
+  bgmKey = key;
+  if (!bgmOn) { BGM.init(actx, musicBus); bgmOn = true; }
+  if (key) BGM.start(BGM_THEMES[bgmTheme][scene]); else BGM.stop();
 }
 
 // ── 진행 상황 옮기기 ── 저장 데이터를 "SF2.nonce.본문.서명" 코드로 바꿔 복사하고, 붙여 넣은 코드를 검사해서 불러온다
