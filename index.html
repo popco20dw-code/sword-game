@@ -1204,7 +1204,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v292";
+const GAME_VERSION = "v293";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -14570,7 +14570,7 @@ let dirty = false;
 // 모두가 한 보스의 체력을 같이 깎는 주간 레이드 (v281: 공동 체력). 각자 이번 주 넣은 피해를 친구 기록(players)에 같이 올리고,
 // 남은 체력 = 주간 체력 − 모두의 피해 합. 테스트 서버의 피해는 따로 모아서 진짜 보스에 섞이지 않게 함
 // 도전 한 번 60초. 넣은 피해가 이번 주 전체 체력에서 빠지고, 전체 체력이 75·50·25% 아래로 내려갈 때마다 용왕이 새 패턴을 얻는다
-const RAID_OPEN = () => TEST;
+const RAID_OPEN = () => true;   // v293: 정식 서버에 열림
 const RAID_DUR = 60, RAID_TICKETS = 3;
 // 주간 공동 체력 (v281): 150강·풀 장비·풀 레벨·풀 트리·풀 스킬 시뮬레이션에서 한 판 평균 피해 약 2e14 (단계 1~4 평균, 악마 최고 4.9e14)
 // → 10명 × 하루 3판 × 7일 = 210판 ≈ 4e16. v282: 2.5e16, v289: 1e16 (친구들 실제 빌드가 최강보다 약해서)
