@@ -1238,7 +1238,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v296";
+const GAME_VERSION = "v297";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -13530,7 +13530,7 @@ function pxBegin() {
     const g = pxL.g = pxL.cv.getContext("2d", { willReadFrequently: true });
     for (const f of ["fillText", "strokeText"]) g[f] = function (...a) {
       const M = pxL.main, m = this.getTransform();
-      M.save(); M.setTransform(m.a * 2, m.b * 2, m.c * 2, m.d * 2, m.e * 2, m.f * 2);
+      const q = M.canvas.width / pxL.cv.width; M.save(); M.setTransform(m.a * q, m.b * q, m.c * q, m.d * q, m.e * q, m.f * q);
       for (const k of ["font", "textAlign", "textBaseline", "globalAlpha", "fillStyle", "strokeStyle", "lineWidth", "lineJoin"]) M[k] = this[k];
       M[f](...a); M.restore();
     };
@@ -13554,7 +13554,8 @@ function pxBegin() {
   const M = pxL.main = ctx, g = pxL.g, m = M.getTransform();
   g.setTransform(1, 0, 0, 1, 0, 0); if (pxL.dirty) g.clearRect(...pxL.last);
   pxL.n = 0; pxL.box = [1e9, 1e9, -1e9, -1e9];
-  g.setTransform(m.a / 2, m.b / 2, m.c / 2, m.d / 2, m.e / 2, m.f / 2);
+  const q = pxL.cv.width / M.canvas.width;   // v297: 큰 캔버스(2배)도 반 해상도 층에 맞게
+  g.setTransform(m.a * q, m.b * q, m.c * q, m.d * q, m.e * q, m.f * q);
   ctx = g; g.save(); pxL.on = true;
 }
 function pxEnd() {
