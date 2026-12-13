@@ -949,8 +949,14 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 .prow .pname small { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .prow .pstats { grid-column: 1; font-family: var(--mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere; }
 .prow .pstats em { font-style: normal; color: var(--fg); }
-.prow button { grid-column: 2; grid-row: 1 / span 3; }
+.prow button { grid-column: 2; grid-row: 1 / span 2; }
 .prow.mine { border-color: var(--ember); }
+.prow .pmore { grid-column: 1 / -1; }
+.prow .pmore summary { cursor: pointer; font-size: 12px; color: var(--muted); list-style: none; width: max-content; padding: 2px 0; }
+.prow .pmore summary::-webkit-details-marker { display: none; }
+.prow .pmore summary::before { content: "▸ "; }
+.prow .pmore[open] summary::before { content: "▾ "; }
+.prow .pmore .pstats { margin-top: 4px; display: grid; gap: 2px; font-size: 12px; }
 .empty { color: var(--muted); font-size: 14px; border: 1px dashed var(--line); border-radius: 12px; padding: 14px; text-align: center; }
 
 /* 광산 */
@@ -1178,7 +1184,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v285";
+const GAME_VERSION = "v286";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -3754,24 +3760,34 @@ function ago(ts) {
 }
 
 // 장인 레벨 · 잡은 최대 보스 · 던전 · 목표 (예전 기록에는 없을 수 있음)
+// 친구 카드 (v286): 한 줄 요약 + 나머지는 '자세히'를 눌러야 보임
+const pBoss = p => p.w2Boss > 0 ? "월드 2 " + (ZONES2[p.w2Boss - 1]?.name ?? "?") : p.maxBoss > 0 ? ZONES[p.maxBoss - 1]?.name ?? "?" : "";
+const pW3 = p => p.w3?.top && /^\d+-\d+$/.test(p.w3.top) ? p.w3.top : "";
+function profileMain(p) {
+  const w3 = pW3(p), boss = pBoss(p);
+  const prog = w3 ? `월드 3 <em>${esc(w3)}</em>` : boss ? `<em>${esc(boss)}</em>` : "";
+  return `검 <em>+${p.sword | 0}</em>${p.mlv ? ` · 장인 Lv <em>${p.mlv | 0}</em>` : ""}${prog ? ` · ${prog}` : ""}`;
+}
 function profileExtra(p) {
-  const boss = p.w2Boss > 0 ? "월드 2 " + (ZONES2[p.w2Boss - 1]?.name ?? "?") : p.maxBoss > 0 ? ZONES[p.maxBoss - 1]?.name ?? "?" : "없음";
-  const goal = `목표 ${Math.min((p.quest | 0) + 1, QUESTS.length)}/${QUESTS.length}${p.ended ? " · 월드 2" : ""}`;
   const cn = CHARS.find(c => c.key === p.char)?.name, clv = p.build?.charLv | 0;
   const ch = cn && (clv > 1 ? `${cn} Lv${Math.min(clv, CHAR_MAX)}` : cn);
-  const w3 = p.w3?.top && /^\d+-\d+$/.test(p.w3.top) ? `월드 3 <em>${esc(p.w3.top)}</em> · ★<em>${p.w3.stars | 0}</em>` : "";
-  const dg2 = p.dg2Best ? `별의 던전 <em>${p.dg2Best | 0}/${DUNGEON2.bosses.length}</em>${p.dg2Clears ? ` (클리어 ${p.dg2Clears | 0}회)` : ""}` : "";
-  const chal = Object.keys(p.chal || {}).length ? `극악 도전 <em>${Object.keys(p.chal).length}/${CHAL.length}</em>` : "";
-  const line2 = [w3, dg2, chal].filter(Boolean).join(" · ");
-  return `장인 Lv <em>${p.mlv | 0}</em> · 최대 보스 <em>${esc(boss)}</em> · 던전 <em>${p.dungeonBest | 0}/${DUNGEON.bosses.length}</em>` +
-    ` · ${goal}${ch ? " · " + esc(ch) : ""}` + (line2 ? `<br>${line2}` : "") + armorLine(p.build?.armor);
+  const boss = pBoss(p), w3 = pW3(p);
+  const nch = Object.keys(p.chal || {}).length;
+  const rows = [
+    `최고 검 +${p.best | 0} · 곡괭이 +${p.pick | 0} · ${won(p.gold || 0)}`,
+    [ch && esc(ch), p.mlv ? `목표 ${Math.min((p.quest | 0) + 1, QUESTS.length)}/${QUESTS.length}` : ""].filter(Boolean).join(" · "),
+    [boss && `최대 보스 ${esc(boss)}`, w3 && `월드 3 ${esc(w3)} ★${p.w3.stars | 0}`].filter(Boolean).join(" · "),
+    [`던전 ${p.dungeonBest | 0}/${DUNGEON.bosses.length}`, p.dg2Best ? `별의 던전 ${p.dg2Best | 0}/${DUNGEON2.bosses.length}` : "", nch ? `극악 도전 ${nch}/${CHAL.length}` : ""].filter(Boolean).join(" · "),
+    armorLine(p.build?.armor),
+  ].filter(Boolean);
+  return rows.map(r => `<div>${r}</div>`).join("");
 }
 
 function armorLine(a) {
   if (!a || typeof a !== "object") return "";
   const parts = ARMOR_SLOTS.map(sl => Array.isArray(a[sl.key]) && typeof a[sl.key][0] === "string" && a[sl.key][0].startsWith(sl.key + "-") && AT[a[sl.key][0].split("-")[1]]
     ? `${esc(armorName(a[sl.key][0]))} +${a[sl.key][1] | 0}` : null).filter(Boolean);
-  return parts.length ? `<br>방어구 ${parts.join(" · ")}` : "";
+  return parts.length ? `방어구 ${parts.join(" · ")}` : "";
 }
 
 function playerRow(id, p, isFriend) {
@@ -3784,8 +3800,8 @@ function playerRow(id, p, isFriend) {
   }
   return `<div class="prow">
     <div class="pname">${p.title ? `<em class="ptitle">「${esc(p.title)}」</em>` : ""}<b>${esc(p.nickname)}</b>${Object.keys(p.chal || {}).length ? `<span class="pchal" title="극악 도전 달성">🏆${Object.keys(p.chal).length}</span>` : ""}<small>${esc(tag(id))} · ${ago(p.updatedAt)}</small></div>
-    <div class="pstats">검 <em>+${p.sword | 0}</em> (최고 +${p.best | 0}) · 곡괭이 <em>+${p.pick | 0}</em> · ${won(p.gold || 0)}</div>
-    ${p.mlv ? `<div class="pstats">${profileExtra(p)}</div>` : ""}
+    <div class="pstats">${profileMain(p)}</div>
+    <details class="pmore" data-pid="${esc(id)}"${pOpen.has(id) ? " open" : ""}><summary>자세히</summary><div class="pstats">${profileExtra(p)}</div></details>
     ${btn}</div>`;
 }
 
@@ -3809,6 +3825,8 @@ function myRow() {
   return row.replace('<div class="prow">', '<div class="prow mine">') + `<p class="hint">${note}</p>`;
 }
 
+const pOpen = new Set();   // '자세히'를 펼친 카드 (목록이 새로 그려져도 유지)
+document.addEventListener("toggle", e => { const d = e.target; if (d.classList?.contains("pmore")) d.open ? pOpen.add(d.dataset.pid) : pOpen.delete(d.dataset.pid); }, true);
 function renderFriends() {
   const nick = $("nick");
   if (document.activeElement !== nick) nick.value = state.nickname;
