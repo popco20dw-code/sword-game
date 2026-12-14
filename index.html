@@ -186,6 +186,8 @@ main { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }   /* 아
   display: grid; justify-items: center; gap: 2px;
 }
 .tabs button svg { width: 19px; height: 19px; }
+.tabs button { position: relative; }
+.tab-ping { position: absolute; top: 5px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: #ff5f56; box-shadow: 0 0 0 2px #1a120c; }
 .tabs button[aria-selected="true"] { color: var(--ember); }
 .tabs button svg { width: 22px; height: 22px; }
 
@@ -1087,7 +1089,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
   <nav class="tabs" role="tablist">
     <button role="tab" id="tab-forge" aria-controls="forge" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l6 6-3 3-6-6z"/><path d="M12.5 9.5L4 18l2 2 8.5-8.5"/></svg><span>대장간</span></button>
-    <button role="tab" id="tab-mine" aria-controls="mine" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c5-5 11-5 16 0"/><path d="M12 5.5V20"/></svg><span>광산</span></button>
+    <button role="tab" id="tab-mine" aria-controls="mine" aria-selected="false"><i id="mine-ping" class="tab-ping" hidden title="예약 채굴 끝"></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9c5-5 11-5 16 0"/><path d="M12 5.5V20"/></svg><span>광산</span></button>
     <button role="tab" id="tab-hunt" aria-controls="hunt" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4l10 10M19 4L9 14"/><path d="M4 16l4 4M20 16l-4 4M6.5 17.5l3-3M17.5 17.5l-3-3"/></svg><span>사냥터</span></button>
     <button role="tab" id="tab-grow" aria-controls="hunt" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9M12 9l-5 5M12 9l5 5M5 3h14"/></svg>성장</button>
     <button role="tab" id="tab-shop" aria-controls="shop" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg><span>상점</span></button>
@@ -1238,7 +1240,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v300";
+const GAME_VERSION = "v301";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -3750,7 +3752,7 @@ function render() {
   $("side-pick").textContent = "+" + state.pick;
   for (const k of Object.keys(ITEMS)) $("item-" + k).setAttribute("aria-selected", String(!armorOpen && k === current));
   $("item-armor").setAttribute("aria-selected", String(armorOpen));
-  $("side-armor").textContent = armorUnlocked() ? `${equipped().length}/3` : "잠김";
+  $("side-armor").textContent = armorUnlocked() ? `${equipped().length}/3` : "잠김 · 암흑사신 처치";
   const ak = PX() ? "px1" : "1";
   if ($("side-art-armor").dataset.k !== ak) {
     $("side-art-armor").dataset.k = ak;
@@ -4330,7 +4332,7 @@ $("synth").addEventListener("click", e => {
   if (b) synth(+b.dataset.synth, +b.dataset.count);
 });
 $("tab-forge").addEventListener("click", () => showTab("forge"));
-$("tab-mine").addEventListener("click", () => showTab("mine"));
+$("tab-mine").addEventListener("click", () => { $("mine-ping").hidden = true; showTab("mine"); });
 $("tab-shop").addEventListener("click", () => showTab("shop"));
 $("tab-hunt").addEventListener("click", () => showTab("hunt"));
 $("tab-friends").addEventListener("click", () => showTab("friends"));
@@ -6432,8 +6434,8 @@ const ZONES = [
     mob: { kind: "slime", name: "슬라임", color: "#7fd18b", hp: 30, dmg: 6, speed: 55, r: 12, gold: 25 },
     boss: { kind: "slimeKing", name: "슬라임 킹", color: "#45b862", mat: "crown" },
     drops: { ruby: 1, diamond: 0.4, star: 0.3 } },
-  { key: "cave", name: "어둠의 동굴", rec: 15, bg: "#24222a", tile: "#2c2933", rune: 6,
-    mob: { kind: "bat", name: "박쥐", color: "#9c8cff", hp: 400, dmg: 18, speed: 80, r: 11, gold: 300 },
+  { key: "cave", name: "어둠의 동굴", rec: 9, bg: "#24222a", tile: "#2c2933", rune: 6,
+    mob: { kind: "bat", name: "박쥐", color: "#9c8cff", hp: 160, dmg: 14, speed: 80, r: 11, gold: 150 },   // v301: 권장 +15 → +9 (체력 400·피해 18·골드 300에서)
     boss: { kind: "golem", name: "바위 골렘", color: "#9b8f80", mat: "heart" },
     drops: { ruby: 3, diamond: 1.2, star: 1 } },
   { key: "volcano", name: "화산 지대", rec: 30, bg: "#381c16", tile: "#43221a", rune: 8,
@@ -8188,6 +8190,7 @@ function useSkill(slot) {
   if (run?.dragon) return dragonSkill(slot);
   if (run?.stage?.rule?.key === "seal") { if (run.p) fx(run.p.x, run.p.y - 30, "봉인됨", "#f0d890", 12); return; }
   const key = state.equip[slot], s = SK[key];
+  if (run && !run.over && slot < slotCount() && !key && run.p && !(run.skHint > run.time)) { run.skHint = run.time + 1.5; fx(run.p.x, run.p.y - 34, "빈 스킬 칸 · 성장 → 스킬에서 배우고 끼기", "#efe6d8", 12); }   // v301
   if (!run || run.over || slot >= slotCount() || !s || !s.active || run.cds[slot] > 0) return;
   if (key === "dash" && run.stage?.def.maze) { fx(run.p.x, run.p.y - 30, "미로: 돌진 금지", "#efe6d8", 12); return; }
   const lv = state.skills[key], p = run.p;
@@ -16442,7 +16445,7 @@ function mxTreasure(k, x, y) {
 // 예약한 경로를 시간에 맞춰 판다 (다른 탭·자리 비움 중에도). 한 번에 여러 칸 처리 가능
 function mxProcess() {
   if (!state.mine || chalReal) return;   // 극악 도전 중(장비 사본)에는 멈춤 — 끝나면 이어서 처리
-  const m = MP(), now = Date.now();
+  const m = MP(), now = Date.now(), hadQ = m.q.length > 0;
   let changed = false, guard = 0;
   while (guard++ < 20) {
     if ((m.stunUntil || 0) > now) break;
@@ -16464,6 +16467,7 @@ function mxProcess() {
     if (mxIsDug(x, y)) { m.x = x; m.y = y; } else m.q = [];
     changed = true;
   }
+  if (changed && hadQ && !m.q.length && !m.dig && $("mine").hidden) $("mine-ping").hidden = false;   // v301: 다른 탭에 있을 때 예약 채굴이 끝나면 광산 탭에 점
   if (changed) commit();
 }
 const mxCell2 = (x, y) => { if (!mx) mxInit(); return mxCell(x, y); };
