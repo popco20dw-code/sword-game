@@ -1174,7 +1174,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
         <button class="ult" id="ultbtn" hidden aria-label="궁극기"><span class="knob"></span><span class="g"></span><span class="t"></span></button>
       </div>
       <div class="arena-bar">
-        <span id="hunt-help">아무 곳이나 끌어서 이동 · 공격은 자동 (PC: WASD, 스킬 Q·E·R·F, 궁극기 Space, 마법진 I·J·K·L)</span>
+        <span id="hunt-help">아무 곳이나 끌어서 이동 · 공격은 자동 (PC: WASD, 스킬 Q·E·R·F·G, 궁극기 Space, 마법진 I·J·K·L)</span>
         <button id="hunt-exit">나가기</button>
       </div>
       <div class="result rest" id="rest" hidden>
@@ -1238,7 +1238,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v299";
+const GAME_VERSION = "v300";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -4064,7 +4064,7 @@ function enhance() {
     if (tNew !== tOld) evolveShow(current, tOld, tNew, up, item.names[tNew], up === item.max);
     else sfx("success");
     say(up === item.max ? `${item.names[tierIndex(up, item)]} 완성!`
-      : up % 5 === 0 ? `${item.names[tierIndex(up, item)]}(으)로 진화했습니다!` : "강화 성공!", "good");
+      : up % 5 === 0 ? `${roJosa(item.names[tierIndex(up, item)])} 진화했습니다!` : "강화 성공!", "good");
     animate("flash");
   } else if (roll < s + k) {
     text = `${who} +${lv} 실패 (유지)`;
@@ -4347,7 +4347,7 @@ $("nick-form").addEventListener("submit", e => {
   $("nick").blur();
   commit();
   schedulePush(true);
-  $("nick-hint").textContent = `닉네임을 '${name}'(으)로 저장했어요.`;
+  $("nick-hint").textContent = `닉네임을 '${name}'${roJosa("" + name).slice(name.length)} 저장했어요.`;
 });
 
 $("friends").addEventListener("click", e => {
@@ -6809,7 +6809,7 @@ const NOVA_R = 50, NOVA_MULT = lv => 40 + 3 * (lv - 1);
 const HOLE_DUR = 3;   // 하이퍼노바 블랙홀 지속 시간 (v193: 5초 → 3초)
 const CHARS = [
   { key: "adventurer", name: "모험가", tier: "base", color: "#efe6d8",
-    desc: lv => `특별한 능력은 없지만 처음부터 함께하는 기본 캐릭터. 레벨마다 공격력 +${lv - 1}%.` },
+    desc: lv => `특별한 능력은 없지만 처음부터 함께하는 기본 캐릭터. 레벨마다 공격력 +1% (지금 +${lv - 1}%).` },
   { key: "gambler", name: "도박꾼", tier: "common", color: "#3fbf7f",
     desc: lv => `몹을 쓰러뜨리면 ${25 + 2 * (lv - 1)}% 확률로 골드 2배 (그중 30%는 3배).` },
   { key: "vampire", name: "뱀파이어", tier: "common", color: "#c2304a",
@@ -8267,6 +8267,9 @@ function drawAmbient(key, t) {
 // 패턴 이름만 외치는 알림은 띄우지 않음. 꼭 알아야 하는 행동 지시('기둥 뒤에 숨어라!' 등)만 남김 (v213)
 const FX_MUTE = new Set(["가시 덩굴!", "가시 장미!", "거머리!", "거울 정령!", "근위대!", "꽃잎 소용돌이", "꿈별!", "낙석!", "내려치기!", "도약!", "돌풍!", "먹물!", "모래 폭풍!", "박쥐 떼!", "박치기!", "반격!", "반사 광선!", "발판이 갈라져요!", "발판이 무너져요!", "버섯 소환!", "별똥별!", "분신!", "분열!", "붓의 소용돌이!", "붓질!", "세 머리가 기운을 모은다!", "소용돌이!", "시간 감속!", "시곗바늘!", "시한 폭탄!", "악몽!", "양 떼가 지나가요!", "어둠의 구슬 (따라와요)", "연속 돌진!", "운석!", "입맞춤 ♥", "잉크 폭우!", "잉크!", "촉수 감옥!", "페이지를 넘겨요!", "포자 비!", "프리즘!", "핏빛 비!", "하늘로 날아올랐다!", "해류 폭발!", "환영!", "회전 광선!", "휙!", "되감기!", "도망!", "붓대가 돌아요!", "마지막 한 줄 — 붓대가 돌아요!", "블랙홀! 버티세요", "유사! 빨려 들어가요", "양털 구름! 졸음 주의", "액자에 갇혀요!", "칠해졌어요!", "지워졌어요!", "붓대에 맞았어요!", "튕겨 나감!", "날아감!", "꽃잎 소용돌이!", "양털 구름!", "폭풍!"]);
 const FX_MUTE_PREFIX = ["다시 그리기: ", "따라 하기: "];
+// 받침 따라 "로/으로" (ㄹ 받침은 "로")
+const roJosa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; if (c < 0 || c > 11171) return w + "(으)로"; const j = c % 28; return w + (j === 0 || j === 8 ? "로" : "으로"); };
+const P_TOP = 78;   // v300: 캐릭터가 위쪽 정보줄(체력·보스까지 남은 수)에 가리지 않게
 function fx(x, y, text, color, size = 14, vy = 30, t = 0.8) {
   if (typeof text === "string" && (FX_MUTE.has(text) || FX_MUTE_PREFIX.some(p => text.startsWith(p)))) return;
   run.fx.push({ x, y, text, color, size, vy, t });
@@ -8693,7 +8696,7 @@ function update(dt) {
   if (p.dash) {
     const d = p.dash;
     p.x = clamp(p.x + d.dx * 700 * dt, P_R, W - P_R);
-    p.y = clamp(p.y + d.dy * 700 * dt, P_R, H - P_R);
+    p.y = clamp(p.y + d.dy * 700 * dt, P_TOP, H - P_R);
     p.aim = Math.atan2(d.dy, d.dx);
     fx(p.x, p.y, "·", "rgba(255,138,61,.6)", 30);
     for (const m of r.mobs) {
@@ -8707,7 +8710,7 @@ function update(dt) {
   } else if (p.knock) {
     // 꼬리에 맞아 날아가는 중
     p.x = clamp(p.x + p.knock.vx * dt, P_R, W - P_R);
-    p.y = clamp(p.y + p.knock.vy * dt, P_R, H - P_R);
+    p.y = clamp(p.y + p.knock.vy * dt, P_TOP, H - P_R);
     p.knock.t -= dt;
     if (p.knock.t <= 0) p.knock = null;
   } else if (!(p.frozen > 0 || p.stun > 0 || p.root > 0)) {
@@ -8716,7 +8719,7 @@ function update(dt) {
     const wet = r.floor.puddles?.some(q => ((p.x - q.x) / q.rx) ** 2 + ((p.y - q.y) / q.ry) ** 2 < 1) ? 0.7 : 1;
     const speed = P_SPEED * (r.stage?.def.maze ? 1 : r.stage?.def.type === "hunt" ? HUNT_SPEED / P_SPEED : 1 + (swift ? SK.swift.bonus(swift) / 100 : 0) + r.arm.run / 100 + r.arm.move / 100 + (r.dragon?.spd || 0) + r.tree.move / 100 + (isChar("rogue") ? (20 + 2 * (cl("rogue") - 1)) / 100 : 0)) * chill * wet * (r.stage?.rule?.key === "slow" ? 0.5 : 1);   // 미로: 이동 속도 증가 효과 전부 무시 (v199: 둔화·물웅덩이·느린 시간이 주석에 묻혀 꺼져 있던 것 고침)
     p.x = clamp(p.x + dx * speed * dt, P_R, W - P_R);
-    p.y = clamp(p.y + dy * speed * dt, P_R, H - P_R);
+    p.y = clamp(p.y + dy * speed * dt, P_TOP, H - P_R);
     moved = Math.hypot(dx, dy) > 0.1;
     if (moved) r.moveT = (r.moveT || 0) + dt;   // 직접 움직인 시간 (가만히 두고 자동 반복하는 걸 막는 데 씀)
   }
@@ -14876,9 +14879,10 @@ function draw() {
     ctx.lineJoin = "round";
     ctx.lineWidth = 3;
     ctx.strokeStyle = "rgba(10,8,6,.8)";
-    ctx.strokeText(f.text, f.x, f.y);
+    const hw = ctx.measureText(f.text).width / 2 + 4, fx_ = clamp(f.x, hw, W - hw), fy_ = Math.max(f.y, 46 + f.size);   // v300: 위 정보줄과 안 겹치게
+    ctx.strokeText(f.text, fx_, fy_);
     ctx.fillStyle = f.color;
-    ctx.fillText(f.text, f.x, f.y);
+    ctx.fillText(f.text, fx_, fy_);
   }
   ctx.globalAlpha = 1;
 
