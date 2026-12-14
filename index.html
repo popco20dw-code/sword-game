@@ -1238,7 +1238,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v298";
+const GAME_VERSION = "v299";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -15168,7 +15168,7 @@ const RAID_OPEN = () => true;   // v293: 정식 서버에 열림
 const RAID_DUR = 60, RAID_TICKETS = 3;
 // 주간 공동 체력 (v281): 150강·풀 장비·풀 레벨·풀 트리·풀 스킬 시뮬레이션에서 한 판 평균 피해 약 2e14 (단계 1~4 평균, 악마 최고 4.9e14)
 // → 10명 × 하루 3판 × 7일 = 210판 ≈ 4e16. v282: 2.5e16, v289: 1e16 (친구들 실제 빌드가 최강보다 약해서)
-const RAID_HP = 1e16;
+const RAID_HP = 2e15;   // v299: 1경 → 2000조 (쌓인 피해는 그대로)
 const RAID_TOP = 212;                                       // 이 위는 용왕의 몸: 플레이어가 못 올라감
 const RAID_HEAD = { x: W / 2, y: 96, low: 150, r: 58 }, RAID_CLAWS = [[96, 228], [W - 96, 228]], RAID_CLAW_R = 34;
 const RAID_PHASES = [
