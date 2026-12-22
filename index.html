@@ -115,6 +115,9 @@ h1 { font-family: var(--display); font-weight: 400; font-size: 26px; margin: 0; 
 .wallet span b { font-family: var(--mono); font-weight: 400; color: var(--fg); }
 .wallet em { font-style: normal; font-size: 12px; color: var(--muted); opacity: .7; padding-block: 4px; }
 .savebar > button { flex: none; }
+.savebar.open { flex-wrap: wrap; justify-content: flex-end; }
+.savebar.open .wallet { order: 9; flex: 1 0 100%; flex-wrap: wrap; overflow: visible; }
+.hold-hint { margin: 0; text-align: center; }
 .transfer { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .transfer b { font-size: 14px; }
 .transfer textarea {
@@ -1035,8 +1038,9 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 .mx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .mx-head b { font-family: var(--display); font-size: 20px; }
 .mx-head span { color: var(--muted); font-size: 13px; }
-.mx-ctl { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
-.mx-ctl button { min-height: 44px; padding: 0 18px; }
+.mx-ctl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 10px; }   /* v302: 한 줄에 다섯 개면 글자가 세로로 깨져서 두 줄로 */
+.mx-ctl button { min-height: 44px; padding: 0 4px; grid-column: span 2; }
+.mx-ctl #mx-cancel, .mx-ctl #mx-me { grid-column: span 3; }
 .mx-ctl .primary { flex: 1; max-width: 300px; }
 .mx-result { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,210,74,.08); border: 1px solid rgba(255,210,74,.35); font-size: 14px; line-height: 1.6; text-align: center; }
 </style>
@@ -1048,6 +1052,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
   </header>
   <div class="savebar">
     <div class="wallet" id="wallet" aria-label="가진 재료"></div>
+    <button id="wallet-more" aria-expanded="false" aria-controls="wallet" aria-label="가진 재료 모두 보기" hidden>전체</button>
     <button id="tab-friends" aria-controls="friends" aria-selected="false">친구</button>
     <button id="sound-btn" aria-expanded="false" aria-controls="sound-panel">설정</button>
   </div>
@@ -1142,6 +1147,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
         <div class="actions">
           <button class="primary" id="enhance"><strong>강화</strong><span id="cost"></span></button>
         </div>
+        <p class="hint hold-hint">길게 누르면 연속 강화 · 성공하면 멈춤</p>
       </section>
     </div>
 
@@ -1188,6 +1194,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
         <h3 id="result-title"></h3>
         <p id="result-loot"></p>
         <div class="result-actions">
+          <button class="go" id="next-stage" hidden>다음 스테이지</button>
           <button class="go" id="retry">다시 도전</button>
           <button id="to-zones">사냥터 목록</button>
         </div>
@@ -1240,7 +1247,7 @@ body.pxui .rc.open .rc-rays { animation: rcBurst .5s steps(4) both, rcSpin 9s st
 
 <script>
 // 게임 버전 (패치노트 번호). 올릴 때마다 함께 올린다
-const GAME_VERSION = "v301";
+const GAME_VERSION = "v302";
 const PATCH_NOTES_URL = "https://popco20dw-code.github.io/sword-game/patch-notes.html";
 let swReg = null;
 // 테스트 모드: 주소에 ?test 를 붙이면 따로 저장되고, 친구 기록·계정 저장 없이 재화·능력치를 바꿔 볼 수 있다
@@ -3732,6 +3739,17 @@ function renderJourney() {
 }
 let journeyHtml = "";
 
+// v302: 내용이 바뀐 칸만 다시 그림. 광부가 5초마다 저장할 때 펼쳐 둔 '확률 보기'나 칭호 목록이 닫히던 것 방지
+let htmlSeen = new WeakMap();
+function setHtml(el, html) {
+  if (htmlSeen.get(el) === html) return;
+  const open = [...el.querySelectorAll("details")].map(d => d.open);
+  htmlSeen.set(el, html);
+  el.innerHTML = html;
+  const now = el.querySelectorAll("details:not(.pmore)");
+  if (now.length === open.length) now.forEach((d, i) => { d.open = open[i]; });
+}
+
 function render() {
   document.body.classList.toggle("pxui", PX());
   if (PX()) pxSetup();
@@ -3748,6 +3766,7 @@ function render() {
   $("wallet").innerHTML = owned.length
     ? owned.map(([name, c, n]) => `<span><i style="background:${c};color:${c}"></i>${name} <b>${n.toLocaleString("ko-KR")}</b></span>`).join("")
     : `<em>재료 없음</em>`;
+  $("wallet-more").hidden = owned.length < 3;
   $("side-sword").textContent = "+" + state.sword;
   $("side-pick").textContent = "+" + state.pick;
   for (const k of Object.keys(ITEMS)) $("item-" + k).setAttribute("aria-selected", String(!armorOpen && k === current));
@@ -3822,7 +3841,7 @@ function render() {
   renderMine();
   $("oil-left").hidden = state.oil <= 0;
   $("oil-left").textContent = `곡괭이 기름: 금 덩어리 ${state.oil}개 골드 ×2`;
-  $("mats").innerHTML = MATS.map(m => {
+  let matsHtml = MATS.map(m => {
     const c = matChance(m);
     return `<div class="${c ? "" : "locked"}">
       <i style="background:${m.color}"></i>
@@ -3832,29 +3851,30 @@ function render() {
   }).join("");
 
   const rc = runeChance();
-  $("mats").innerHTML += `<div class="${rc ? "" : "locked"}">
+  matsHtml += `<div class="${rc ? "" : "locked"}">
       <i style="background:#b8a8ff"></i>
       <b>룬석</b> <span class="cnt">${state.runes}개</span>
       <small>${rc ? `깊이 ${MN_ORES.rune.from * MN_M}m부터` : `곡괭이 +${RUNE_REQ}부터`}</small>
     </div>`;
+  setHtml($("mats"), matsHtml);
 
   const mn = state.miners, mc = minerCost(mn);
-  $("miners").innerHTML = `<h4>광부 <small>${mn}/${MINER_MAX}명</small></h4>
+  setHtml($("miners"), `<h4>광부 <small>${mn}/${MINER_MAX}명</small></h4>
     <div>
       <span>${mn ? `광부 ${mn}명 · ${MINER_EVERY}초마다 채굴 · 골드 절반 · 보석·룬석 확률 1/3 · 오프라인 최대 2시간`
                  : `광부: ${MINER_EVERY}초마다 자동 채굴 · 오프라인 최대 2시간`}
         ${minerNote ? `<br><small>${minerNote}</small>` : ""}</span>
       <button data-hire ${mn >= MINER_MAX || state.gold < mc ? "disabled" : ""}>${mn >= MINER_MAX ? "최대" : `고용 · ${won(mc)}`}</button>
-    </div>`;
+    </div>`);
 
-  $("synth").innerHTML = `<h4>보석 합성</h4>` + RECIPES.map((rc, i) => {
+  setHtml($("synth"), `<h4>보석 합성</h4>` + RECIPES.map((rc, i) => {
     const have = state.mats[rc.from], can = Math.floor(have / rc.n);
     return `<div>
       <span>${matName(rc.from)} ${rc.n}개 → ${matName(rc.to)} 1개 <small>(보유 ${have}개)</small></span>
       <button data-synth="${i}" data-count="1" ${can ? "" : "disabled"}>합성</button>
       <button data-synth="${i}" data-count="${can}" ${can > 1 ? "" : "disabled"}>모두${can > 1 ? ` (${can})` : ""}</button>
     </div>`;
-  }).join("");
+  }).join(""));
 
   renderShop();
 
@@ -3961,18 +3981,18 @@ function renderFriends() {
   $("friends-note").textContent = note;
   $("friends-note").hidden = !note;
 
-  $("my-row").innerHTML = myRow();
+  setHtml($("my-row"), myRow());
 
   const byId = new Map(players.map(p => [p.id, p]));
-  $("friend-list").innerHTML = state.friends.length
+  setHtml($("friend-list"), state.friends.length
     ? state.friends.map(id => playerRow(id, byId.get(id), true)).join("")
-    : `<div class="empty">아직 친구가 없어요. 아래 목록에서 친구를 추가해 보세요.</div>`;
+    : `<div class="empty">아직 친구가 없어요. 아래 목록에서 친구를 추가해 보세요.</div>`);
 
   const others = players.filter(p => p.id !== me.id && !state.friends.includes(p.id));
-  $("other-list").innerHTML = others.length
+  setHtml($("other-list"), others.length
     ? others.map(p => playerRow(p.id, p, false)).join("")
     : `<div class="empty">${me.db ? "아직 다른 플레이어가 없어요. 게임 주소를 친구에게 공유해 보세요."
-        : fbState === "off" ? "로그인하고 링크로 열면 다른 플레이어가 보여요." : "연결되면 다른 플레이어가 보여요."}</div>`;
+        : fbState === "off" ? "로그인하고 링크로 열면 다른 플레이어가 보여요." : "연결되면 다른 플레이어가 보여요."}</div>`);
 }
 
 function say(text, kind) { msgs[current] = [text, kind]; }
@@ -4323,7 +4343,45 @@ $("journey").addEventListener("click", e => {
     commit();
   }
 });
+// ── 길게 눌러 연속 (v302) ── 강화·특성·캐릭터 강화. 검·곡괭이·방어구는 한 단계 오르면 멈춤
+{
+  const HOLD = [["#enhance", () => state[current]], ["[data-aup]", () => armorLv(state.armor.equip[armorSel])],
+    ["[data-trait]", null, "trait"], ["[data-char-up]", null, "charUp"]];
+  let delay = 0, tick = 0, swallow = null;
+  const stop = () => { clearTimeout(delay); clearInterval(tick); delay = tick = 0; };
+  document.addEventListener("pointerdown", e => {
+    stop(); swallow = null;
+    if (e.button) return;
+    for (const [sel, level, data] of HOLD) {
+      const b = e.target.closest?.(sel);
+      if (!b) continue;
+      const find = data ? `[data-${data === "charUp" ? "char-up" : data}="${b.dataset[data]}"]` : sel;   // 누르는 동안 버튼이 새로 그려져도 다시 찾음
+      const from = level?.();
+      delay = setTimeout(() => {
+        swallow = find;
+        tick = setInterval(() => {
+          const el = document.querySelector(find);
+          if (!el || el.disabled || !el.offsetParent || (level && level() !== from)) return stop();
+          el.click();
+        }, 150);
+      }, 450);
+      return;
+    }
+  });
+  for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, stop);
+  addEventListener("blur", stop);
+  document.addEventListener("visibilitychange", stop);
+  document.addEventListener("click", e => {   // 손을 뗄 때 한 번 더 눌리지 않게
+    if (e.isTrusted && swallow && e.target.closest?.(swallow)) { e.stopPropagation(); e.preventDefault(); }
+    if (e.isTrusted) swallow = null;
+  }, true);
+  document.addEventListener("contextmenu", e => { if (HOLD.some(([sel]) => e.target.closest?.(sel))) e.preventDefault(); });
+}
 $("ending-close").addEventListener("click", () => { $("ending").hidden = true; });
+$("wallet-more").addEventListener("click", () => {
+  const b = $("wallet-more"), open = b.parentElement.classList.toggle("open");
+  b.textContent = open ? "접기" : "전체"; b.setAttribute("aria-expanded", String(open));
+});
 $("miners").addEventListener("click", e => {
   if (e.target.closest("[data-hire]")) hireMiner();
 });
@@ -5413,7 +5471,7 @@ $("sound-btn").addEventListener("click", () => {
 });
 $("sound-on").addEventListener("change", e => { audio.on = e.target.checked; saveAudio(); syncSoundUI(); });
 $("pxui-on").checked = PX();
-$("pxui-on").addEventListener("change", e => { pxPref = e.target.checked; try { localStorage.setItem(PX_KEY, pxPref ? "1" : "0"); } catch {} render(); pxRefresh(); });
+$("pxui-on").addEventListener("change", e => { pxPref = e.target.checked; try { localStorage.setItem(PX_KEY, pxPref ? "1" : "0"); } catch {} htmlSeen = new WeakMap(); render(); pxRefresh(); });
 $("sound-sfx").addEventListener("input", e => { audio.sfx = e.target.value / 100; saveAudio(); });
 $("sound-sfx").addEventListener("change", () => sfx("coin"));
 $("sound-music").addEventListener("input", e => { audio.music = e.target.value / 100; saveAudio(); });
@@ -7487,7 +7545,7 @@ function renderShop() {
   }
   if (shopView === "armor") body = gachaBox();
   if (shopView === "skins") body = TEST ? skinShop() : merchView();
-  $("shop").innerHTML = seg("sview", shopView, [["items", "떠돌이 상인"], ["chars", "캐릭터 뽑기"], ["armor", "방어구 뽑기"], ...(TEST ? [["skins", "스킨 뽑기"]] : [])]) + body;
+  setHtml($("shop"), seg("sview", shopView, [["items", "떠돌이 상인"], ["chars", "캐릭터 뽑기"], ["armor", "방어구 뽑기"], ...(TEST ? [["skins", "스킨 뽑기"]] : [])]) + body);
 }
 
 // ── 스킨 뽑기 (v294 · 테스트 서버 전용) ── 희귀 80 · 에픽 17 · 전설 3%, 10회 뽑기는 에픽 이상 1개 확정, 전설 천장 60회
@@ -7662,29 +7720,30 @@ function renderZones() {
   const head = grow ? `<h2 class="tab-h">성장</h2>` + seg("gview", growView, [["chars", "캐릭터"], ["skills", "스킬"], ["tree", "스킬 트리"], ["chal", "도전"]])
     : huntView === "bosses" ? `<button class="back-btn" data-hview="zones">‹ 사냥터로</button>` : `<h2 class="tab-h">사냥</h2>`;
   if (grow) huntView = growView === "chars" ? "chars" : growView;
-  if (huntView === "chal") { $("zones").innerHTML = head + chalView(); return; }
+  if (huntView === "chal") { setHtml($("zones"), head + chalView()); return; }
   if (huntView === "chars") {
-    $("zones").innerHTML = head + `<div class="hunt-stats">검 <b>+${lv}</b> · 공격력 <b>${myAtk().toLocaleString("ko-KR")}</b> · 체력 <b>${myHp()}</b></div>` + charPicker();
+    setHtml($("zones"), head + `<div class="hunt-stats">검 <b>+${lv}</b> · 공격력 <b>${compact(myAtk())}</b> · 체력 <b>${myHp()}</b></div>` + charPicker());
     return;
   }
   if (huntView === "tree") {
+    htmlSeen.delete($("zones"));
     if (!$("tree-svg")) { tvHtml = {}; $("zones").innerHTML = head + treeShell(); setupTreeView(); }
     treeUpdate();
     return;
   }
   if (huntView === "bosses") {
-    $("zones").innerHTML = head + `
+    setHtml($("zones"), head + `
       <p class="hint">던전 보스 1:1 연습 · 던전과 같은 세기 · 보상·기록 없음</p>` +
       DUNGEON.bosses.map((b, i) => `
       <div class="zone" style="--zc:${b.color}">
         <h3>${i + 1}. ${b.name}</h3>
         <p>체력 ${(b.hp / 10000).toLocaleString("ko-KR")}만 · 공격력 ${b.dmg}</p>
         <button data-zone="boss:${i}">도전</button>
-      </div>`).join("");
+      </div>`).join(""));
     return;
   }
-  $("zones").innerHTML = head + (huntView === "zones"
-    ? `<div class="hunt-me">${PX() ? `<img class="hm-ic" alt="" src="${charIcon(state.char)}">` : `<span class="hm-dot" style="background:${CH[state.char].color}"></span>`}<div><b>${CH[state.char].name} Lv ${cl(state.char)}</b><small>검 +${lv} · 공격력 ${myAtk().toLocaleString("ko-KR")} · 체력 ${myHp()}</small></div><button data-goto="grow">바꾸기</button></div>` +
+  setHtml($("zones"), head + (huntView === "zones"
+    ? `<div class="hunt-me">${PX() ? `<img class="hm-ic" alt="" src="${charIcon(state.char)}">` : `<span class="hm-dot" style="background:${CH[state.char].color}"></span>`}<div><b>${CH[state.char].name} Lv ${cl(state.char)}</b><small>검 +${lv} · 공격력 ${compact(myAtk())} · 체력 ${myHp()}</small></div><button data-goto="grow">바꾸기</button></div>` +
       seg("world", huntWorld, [["1", "월드 1"], ["2", world2Open() ? "월드 2" : "월드 2 🔒"], ["3", w3Open() ? "월드 3" : "월드 3 🔒"], ...(RAID_OPEN() ? [["raid", "레이드"]] : [])]) +
       (huntWorld === "raid" && RAID_OPEN() ? raidView() : huntWorld === "3" ? w3View() : huntWorld === "2" && !world2Open()
         ? `<div class="zone w2lock"><h3>월드 2: 별이 떨어진 대륙</h3><p>해금 조건: 용의 둥지 <b>킹 드래곤</b> 처치</p><p>사냥터 9곳 · 검 최대 +125</p></div>`
@@ -7694,7 +7753,7 @@ function renderZones() {
        <div class="slots" style="grid-template-columns: repeat(${slotCount()}, 1fr)">${slots}</div>
        <p class="hint">스킬 칸 ${slotCount()}개 · 패시브도 한 칸 차지${
          slotCount() < 3 ? " · 사기꾼 캐릭터: 3칸" : ""}${runeSet() ? " · 룬 세트 +1칸" : " · 룬 방어구 3부위: +1칸"}${full ? " · 칸 가득 참" : ""}</p>
-       <div class="skill-list">${skills}</div>`);
+       <div class="skill-list">${skills}</div>`));
 }
 
 // 사냥터 준비 화면의 캐릭터 고르기: 가지고 있는 캐릭터만 보여 준다
@@ -7771,6 +7830,7 @@ function enterZone(key) {
     fx(W / 2, H / 2 - 60, `동기화: 검 +${syncSword()} · 방어구 최대 +${zone.cap.armor} · 캐릭터 Lv ${zone.cap.char}`, "#9fd0ff", 12);
   }
   if (zone.raid) raidSetup();
+  exitReset(); huntSave();
   $("zones").hidden = true;
   $("arena").hidden = false;
   $("result").hidden = true;
@@ -15016,6 +15076,9 @@ function endRun(dead) {
   }
   $("to-zones").textContent = run.chal ? "도전 목록" : "사냥터 목록";
   $("retry").hidden = false; $("retry").textContent = "다시 도전";
+  const nx = run.stage?.result && !run.chal ? w3Next(run.stage.ch, run.stage.n) : null;
+  $("next-stage").hidden = !nx; $("retry").classList.toggle("go", !nx);
+  if (nx) { [w3Ch, w3Sel] = nx; $("next-stage").textContent = `다음 ${nx[0]}-${nx[1]}`; }
   if (run.raid) raidResult();
   if (run.chal) {
     const c = run.chal;
@@ -15086,7 +15149,7 @@ const KEYMAP = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "ri
                  ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down" };
 const SKILL_KEYS = { KeyQ: 0, Digit1: 0, KeyE: 1, Digit2: 1, KeyR: 2, Digit3: 2, KeyF: 3, Digit4: 3, KeyG: 4, Digit5: 4 };
 window.addEventListener("keydown", e => {
-  if (!run || run.over || $("hunt").hidden || e.target.closest("input")) return;
+  if (!run || run.over || $("hunt").hidden || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input")) return;   // Ctrl+R 같은 브라우저 단축키는 그대로
   if (e.code in SKILL_KEYS) {
     e.preventDefault();
     if (!e.repeat) useSkill(SKILL_KEYS[e.code]);
@@ -15101,13 +15164,18 @@ window.addEventListener("keydown", e => {
   e.preventDefault();
   keys.add(KEYMAP[e.code]);
 });
+window.addEventListener("keydown", e => {   // v302: 결과 창에서 Enter = 다음 스테이지·다시 도전, Esc = 목록
+  if (!run?.over || run.raid || $("hunt").hidden || $("result").hidden || !$("ending").hidden || e.repeat || document.activeElement !== document.body) return;
+  if (e.code === "Enter") { e.preventDefault(); ($("next-stage").hidden ? $("retry") : $("next-stage")).click(); }
+  else if (e.code === "Escape") { e.preventDefault(); $("to-zones").click(); }
+});
 window.addEventListener("keyup", e => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); if (CIRCLE_KEYS[e.code]) circleKeys.delete(CIRCLE_KEYS[e.code]); });
 window.addEventListener("blur", () => { keys.clear(); circleKeys.clear(); joy = null; ultJoy = null; });
 document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); else resume(); });
 
 $("zones").addEventListener("click", e => {
   const w3c = e.target.closest("[data-w3ch]"), w3m = e.target.closest("[data-w3mark]"), mk = e.target.closest("[data-mark]"), mkr = e.target.closest("[data-markreset]");
-  if (w3c) { w3Ch = +w3c.dataset.w3ch; w3Sel = 1; w3MarkOpen = false; renderZones(); return; }
+  if (w3c) { w3Ch = +w3c.dataset.w3ch; w3Sel = 1; w3MarkOpen = false; huntSave(); renderZones(); return; }
   if (w3m) { w3MarkOpen = !w3MarkOpen; renderZones(); return; }
   if (mk) { buyMark(mk.dataset.mark); renderZones(); return; }
   if (mkr) { resetMark(); renderZones(); return; }
@@ -15127,7 +15195,7 @@ $("zones").addEventListener("click", e => {
   const learn = e.target.closest("[data-learn]");
   const equip = e.target.closest("[data-equip]");
   const wv = e.target.closest("[data-world]");
-  if (wv) { huntWorld = wv.dataset.world; renderZones(); return; }
+  if (wv) { huntWorld = wv.dataset.world; huntSave(); renderZones(); return; }
   const view = e.target.closest("[data-hview]");
   const pick = e.target.closest("[data-pick-char]");
   if (view) { huntView = view.dataset.hview; renderZones(); }
@@ -15140,12 +15208,34 @@ $("zones").addEventListener("click", e => {
   else if (learn) learnSkill(learn.dataset.learn);
   else if (equip) toggleEquip(equip.dataset.equip);
 });
-$("hunt-exit").addEventListener("click", () => endRun(false));
+let exitArm = 0;
+function exitReset() { clearTimeout(exitArm); exitArm = 0; $("hunt-exit").textContent = "나가기"; }
+$("hunt-exit").addEventListener("click", () => {   // v302: 던전 연전·레이드는 잘못 눌러 날리지 않게 한 번 더
+  if (!exitArm && run && !run.over && (run.raid || (run.dungeon && !run.dungeon.only && run.dungeon.stage > 0))) {
+    $("hunt-exit").textContent = "한 번 더 누르면 나가기";
+    exitArm = setTimeout(exitReset, 2500);
+    return;
+  }
+  exitReset(); endRun(false);
+});
 $("skin-btn").addEventListener("click", () => {
   const last = SKINS[state.skinLast] && state.skins?.[state.skinLast] ? state.skinLast : Object.keys(state.skins || {}).find(k => SKINS[k]);
   if (!last) return; if (skinOn()) state.skinLast = state.skin;
   state.skin = skinOn() ? null : last; sfx(state.skin ? "dkCrit" : "click"); commit(); });
 $("retry").addEventListener("click", () => run?.chal ? startChallenge(run.chal.def.id) : run?.raid ? raidEnter() : enterZone(run.zone.key));
+// v302: 마지막으로 본 월드·장을 이 기기에 기억. 기억이 없으면 열린 가장 높은 월드부터
+const HUNT_KEY = "sword-forge-hunt" + (TEST ? "-test" : "");
+function huntSave() { try { localStorage.setItem(HUNT_KEY, JSON.stringify([huntWorld, w3Ch])); } catch {} }
+function huntRestore() {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(HUNT_KEY)); } catch {}
+  const [w, ch] = Array.isArray(v) ? v : TEST ? ["1", 1] : [w3Open() ? "3" : world2Open() ? "2" : "1", 5];
+  huntWorld = w === "raid" || (w === "3" && w3Open()) || (w === "2" && world2Open()) ? w : "1";
+  w3Ch = clamp(ch | 0, 1, W3_OPEN_CH);
+  while (w3Ch > 1 && !w3ChOpen(w3Ch)) w3Ch--;
+}
+const w3Next = (ch, n) => n < 10 ? [ch, n + 1] : ch < W3_OPEN_CH && w3ChOpen(ch + 1) ? [ch + 1, 1] : null;
+$("next-stage").addEventListener("click", () => enterZone(`w3:${w3Ch}:${w3Sel}`));
 $("to-zones").addEventListener("click", () => {
   const wasChal = !!run?.chal;
   run = null;
@@ -16773,7 +16863,7 @@ function mxSetup() {
   mxCv.addEventListener("pointercancel", () => { mxPtr = null; });
   const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
   window.addEventListener("keydown", e => {
-    if ($("mine").hidden || !mx || e.target.closest("input,textarea") || e.repeat) return;
+    if ($("mine").hidden || !mx || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input,textarea") || e.repeat) return;
     const m = MP();
     if (KEYS[e.code]) { e.preventDefault(); const last = m.q.length ? m.q[m.q.length - 1] : [m.x, m.y]; mx.pan = 0; mxTap(last[0] + KEYS[e.code][0], last[1] + KEYS[e.code][1]); }
     if (e.code === "KeyF") mxTool("torch"); if (e.code === "KeyE") mxTool("dyn"); if (e.code === "KeyQ") mxTool("dyn2");
@@ -16795,13 +16885,13 @@ function renderMine() {
   if (!mx || !state.mine || mx.ref !== state.mine) mxInit();
   const m = MP();
   $("mx-best").textContent = `최고 깊이 ${m.best || 0}m`;
-  $("mx-ctl").innerHTML = MN_TOOLS.map(T => `<button data-mtool="${T.key}" ${(state[T.key] || 0) > 0 ? "" : "disabled"}>${T.name} ${state[T.key] || 0}</button>`).join("") +
-    `<button id="mx-cancel" ${m.q.length ? "" : "disabled"}>경로 취소</button><button id="mx-me">내 위치</button>`;
-  $("mx-craft").innerHTML = `<h4>도구 제작</h4>` + MN_TOOLS.map(T => {
+  setHtml($("mx-ctl"), MN_TOOLS.map(T => `<button data-mtool="${T.key}" ${(state[T.key] || 0) > 0 ? "" : "disabled"}>${T.name} ${state[T.key] || 0}</button>`).join("") +
+    `<button id="mx-cancel" ${m.q.length ? "" : "disabled"}>경로 취소</button><button id="mx-me">내 위치</button>`);
+  setHtml($("mx-craft"), `<h4>도구 제작</h4>` + MN_TOOLS.map(T => {
     const g = Math.round(rockGold() * T.gold), max = Math.min(Math.floor(state.gold / g), ...T.mats.map(([k, v]) => Math.floor(state.mats[k] / v)));
     return `<div><span><b>${T.name}</b> · ${T.desc}<br><small>${won(g)} + ${T.mats.map(([k, v]) => `${matName(k)} ${v}`).join(" + ")} · 보유 ${state[T.key] || 0}</small></span>
       <button data-craft="${T.key}" data-n="1" ${max >= 1 ? "" : "disabled"}>제작</button><button data-craft="${T.key}" data-n="5" ${max >= 2 ? "" : "disabled"}>×${Math.max(2, Math.min(5, max))}</button></div>`;
-  }).join("");
+  }).join(""));
 }
 
 const fresh = () => ({ gold: START_GOLD, sword: 0, pick: 0, mined: 0, mine: null, torch: 0, dyn: 0, dyn2: 0, log: [], inv: emptyInv(), oil: 0, useHalf: false, shopV: 2, merchant: null,
@@ -16944,14 +17034,32 @@ function commit() {
   persist();
 }
 
+// v302: 자리를 비운 상태 = 숨은 창이거나, 사냥 중이 아닌데 90초 넘게 아무것도 안 누름.
+// 이때 광부가 캔 것은 이 기기에만 저장 (켜 둔 PC가 휴대폰에서 한 기록을 덮어쓰지 않게)
+let lastInput = Date.now();
+const isAway = () => document.hidden || (Date.now() - lastInput > 90000 && !(run && !run.over));
+for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, () => {
+  const back = isAway();
+  lastInput = Date.now();
+  if (back && !document.hidden && fbLinked()) { cloudUnsure((chalReal || state).savedAt, false); checkCloud().catch(() => {}); }
+}, true);
+
+function syncLocal() {   // 다른 창이 더 나중에 저장했으면 그걸 따라감
+  const s = chalReal ? null : loadLocal();
+  if (!s || (s.savedAt ?? 0) <= state.savedAt) return false;
+  state = normalize(s); render();
+  return true;
+}
+
 function persist() {
   if (chalReal) return;   // 도전 중에는 정해진 장비 사본이라 저장하지 않음
   state.log = state.log.slice(0, 6);
-  state.savedAt = Date.now();
+  if (document.hidden && syncLocal()) return;
+  if (!isAway()) state.savedAt = Date.now();   // v302: 숨은 탭에서 광부가 캔 것 때문에 다른 기기 기록보다 최신으로 보이지 않게
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
   schedulePush();
   scheduleCloudSave(saveSig() !== lastSig);
-  if (!cloud) return;
+  if (!cloud || isAway()) return;
   // 돌을 연달아 캐도 계정 저장은 1.5초에 한 번만 (예약을 미루지 않아서 계속 플레이해도 저장됨)
   dirty = true;
   setStatus("저장 중…");
@@ -16985,7 +17093,7 @@ async function flush() {
 
 // 닉네임을 정한 경우에만, 바뀐 내용이 있을 때 공개 진행 상황을 올림
 async function pushProfile() {
-  if (!me.db || !me.id || !me.canWrite || !state.nickname) return;
+  if (!me.db || !me.id || !me.canWrite || !state.nickname || chalReal) return;   // 도전 중엔 고정 장비 사본이라 올리지 않음
   const p = profileData();
   const key = JSON.stringify(p);
   if (key === lastProfile) return;
@@ -17058,7 +17166,7 @@ const saveSig = () => [state.sword, state.best, state.pick, state.mlv, state.que
   Object.values(state.charLv || {}).join(), state.inv?.half, state.inv?.noDrop, state.merchant?.day, (state.merchant?.slots || []).filter(x => x.sold).length].join("|");
 let cloudSaveAt = 0;
 function scheduleCloudSave(now = false, leaving = false) {
-  if (!fbLinked() || chalReal) return;
+  if (!fbLinked() || chalReal || (isAway() && !leaving)) return;
   // 중요한 변화: 2초 안에 저장 (강화를 연타해도 2초에 한 번), 앱을 떠날 때: 지금 바로
   const wait = leaving ? 0 : now ? Math.max(0, lastCloudSave + 2000 - Date.now()) : Math.max(1500, lastCloudSave + FB_SAVE_GAP - Date.now());
   const go = () => {
@@ -17071,11 +17179,42 @@ function scheduleCloudSave(now = false, leaving = false) {
   cloudSaveAt = Date.now() + wait;
   cloudSaveTimer = setTimeout(go, wait);
 }
+// v302: 다른 기기에서 더 나중에 한 기록이 있으면 덮어쓰지 않고 받아 옴.
+// cloudBase = 이 기기가 마지막으로 확실히 최신이던 때의 savedAt (null이면 확인 끝). 확인 전에는 올리지 않는다
+let cloudBase = null, cloudBoot = false, cloudPlayT = 0, cloudChk = null, bootSavedAt = 0;
+const DEVICE_ID = (() => {
+  const k = "sword-forge-device", id = Math.random().toString(36).slice(2, 12);
+  try { const v = localStorage.getItem(k); if (v) return v; localStorage.setItem(k, id); } catch {}
+  return id;
+})();
+function cloudUnsure(base, boot) {
+  if (cloudBase != null) return;
+  cloudBase = base; cloudBoot = boot; cloudPlayT = Date.now();
+}
+function checkCloud() {
+  if (cloudBase == null) return Promise.resolve();
+  return cloudChk ||= (async () => {
+    try {
+      const remote = await readCloudSave();
+      if (chalReal) throw new Error("busy");
+      const newer = remote && (remote.savedAt ?? 0) > cloudBase && (cloudBoot || remote.dev !== DEVICE_ID);
+      const played = Date.now() - cloudPlayT > 60000 && state.savedAt > cloudBase;   // 연결이 늦어 이 기기에서도 한참 했으면 물어봄
+      cloudBase = null;
+      if (!newer) return;
+      const r = normalize(remote), line = x => `검 +${x.sword} · 곡괭이 +${x.pick} · ${won(x.gold)} · 장인 Lv ${x.mlv}`;
+      if (!played || confirm(`다른 기기에서 더 나중에 한 기록이 있어요. 불러올까요?\n\n다른 기기: ${line(r)}\n이 기기: ${line(state)}\n\n취소하면 이 기기의 기록을 씁니다.`))
+        adoptSave(remote, "다른 기기 진행 상황 받아 옴");
+    } finally { cloudChk = null; }
+  })();
+}
 async function pushSave() {
-  if (!fbLinked() || state.savedAt === lastSaveKey) return;
-  const key = state.savedAt;
+  if (!fbLinked()) return;
+  await checkCloud();
+  const S = chalReal || state;
+  if (S.savedAt === lastSaveKey) return;
+  const key = S.savedAt;
   await fb.F.setDoc(fb.F.doc(fb.db, "saves/" + me.id),
-    { data: JSON.stringify({ ...state, log: [] }), savedAt: key, updatedAt: fb.F.serverTimestamp() });
+    { data: JSON.stringify({ ...S, log: [], dev: DEVICE_ID }), savedAt: key, updatedAt: fb.F.serverTimestamp() });
   lastSaveKey = key;
 }
 
@@ -17141,6 +17280,7 @@ $("google-btn").addEventListener("click", async () => {
         await F.deleteDoc(F.doc(fb.db, "players/" + me.id)).catch(() => {});
         await A.signInWithCredential(auth, cred);
         me.id = auth.currentUser.uid;
+        cloudBase = null;
         lastProfile = "";
         lastSaveKey = 0;
         const remote = await readCloudSave();
@@ -17179,12 +17319,10 @@ async function connectFirebase() {
     await auth.authStateReady();
     if (!auth.currentUser) await A.signInAnonymously(auth);   // 회원가입 없이 이 기기 전용 아이디
     const db = F.getFirestore(app);
-    fb = { A, F, auth, db };
     me.id = auth.currentUser.uid;
-    if (fbLinked()) {
-      const remote = await readCloudSave().catch(() => null);
-      if (remote && (remote.savedAt ?? 0) > state.savedAt) adoptSave(remote, "구글 계정 진행 상황 받아 옴");
-    }
+    if (!auth.currentUser.isAnonymous) cloudUnsure(bootSavedAt, true);
+    fb = { A, F, auth, db };
+    if (fbLinked()) await checkCloud().catch(() => {});   // 못 읽었으면 다음에 올리기 전에 다시 확인
     me.db = { doc: path => ({ set: data => F.setDoc(F.doc(db, path), { ...data, updatedAt: F.serverTimestamp() }) }) };
     F.onSnapshot(F.query(F.collection(db, "players"), F.orderBy("updatedAt", "desc"), F.limit(200)),
       snap => {
@@ -17229,7 +17367,7 @@ async function connectCloud() {
     const snap = await ref.get();
     cloud = ref;
     const remote = snap.exists ? snap.data() : null;
-    if (remote && typeof remote.gold === "number" && (remote.savedAt ?? 0) > state.savedAt) {
+    if (remote && typeof remote.gold === "number" && (remote.savedAt ?? 0) > bootSavedAt) {
       state = normalize(remote);
       offlineCatchUp();
       render();
@@ -17249,6 +17387,20 @@ async function connectCloud() {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") { flush(); scheduleCloudSave(true, true); if (lastProfile !== JSON.stringify(profileData())) schedulePush(true); }
 });
+// v302: 다른 앱에 갔다 돌아왔을 때, 그동안 다른 기기에서 했으면 그 기록을 받아 옴
+let awayAt = 0, awaySave = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { awayAt = Date.now(); awaySave = (chalReal || state).savedAt; return; }
+  if (!awayAt || Date.now() - awayAt < 5000 || !fbLinked()) return;
+  cloudUnsure(awaySave, false);
+  checkCloud().catch(() => {});
+});
+// v302: 같은 기기에서 창을 두 개 열었을 때, 쓰지 않는 창이 예전 기록으로 덮어쓰지 않게 따라감
+window.addEventListener("storage", e => {
+  if (e.key !== SAVE_KEY || !e.newValue || chalReal || (!document.hidden && document.hasFocus())) return;
+  syncLocal();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncLocal(); });
 window.addEventListener("pagehide", () => { flush(); scheduleCloudSave(true, true); });
 
 // 새로 시작: 실수로 누르지 않게 3초 안에 한 번 더 눌러야 초기화
@@ -17281,6 +17433,8 @@ function start(saved) {
   const s = saved && typeof saved.gold === "number" ? saved : loadLocal();
   state = s ? normalize(s) : fresh();
   window.claude?.hot?.snapshot?.(() => state);
+  bootSavedAt = state.savedAt;   // 광부 정산이 저장 시각을 지금으로 바꾸기 전 값
+  huntRestore();
   offlineCatchUp();
   render();
   if (TEST) { setupDev(); connectRaidTest(); return; }   // 테스트 모드는 계정 저장·친구 기록 없음 (레이드 테스트 피해만 따로)
